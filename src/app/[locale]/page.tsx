@@ -21,7 +21,7 @@ import {
   type Locale,
 } from "@/content/site";
 import { Link } from "@/i18n/navigation";
-import { pageMetadata, personJsonLd } from "@/lib/seo";
+import { pageMetadata, homeJsonLd } from "@/lib/seo";
 
 const container = "mx-auto max-w-(--container-page) px-5 sm:px-9 xl:px-10";
 const sectionGap = "pt-24 sm:pt-32";
@@ -100,7 +100,7 @@ export default async function HomePage({
 
   return (
     <>
-      <JsonLd data={personJsonLd(locale as Locale)} />
+      <JsonLd data={homeJsonLd(locale as Locale)} />
       <header
         className={`${container} flex flex-wrap items-center justify-between gap-y-step-16 pt-step-24 [@media(min-width:361px)]:gap-y-step-24 md:flex-nowrap`}
       >

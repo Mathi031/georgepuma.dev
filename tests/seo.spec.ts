@@ -139,9 +139,24 @@ for (const locale of locales) {
       }
 
       expect(m.ldjson).toHaveLength(1);
-      const data = JSON.parse(m.ldjson[0]!) as { "@type": string; inLanguage: string };
-      expect(data["@type"]).toBe(isHome ? "Person" : "TechArticle");
-      expect(data.inLanguage).toBe(locale);
+      type Node = Record<string, unknown> & { "@type": string };
+      const data = JSON.parse(m.ldjson[0]!) as Node & { "@graph"?: Node[] };
+      const nodes = data["@graph"] ?? [data];
+      const byType = (type: string) => nodes.find((n) => n["@type"] === type);
+      expect(nodes.map((n) => n["@type"])).toEqual(
+        isHome ? ["WebSite", "ProfilePage", "Person"] : ["TechArticle"],
+      );
+      expect(byType(isHome ? "ProfilePage" : "TechArticle")!.inLanguage).toBe(locale);
+      // La misma entidad en todas las rutas: mismo @id, nombre y URL.
+      const person = isHome ? byType("Person") : byType("TechArticle")!.author;
+      expect(person).toMatchObject({
+        "@id": `${base}/#person`,
+        name: "George Puma",
+        url: `${base}/`,
+      });
+      if (isHome) {
+        expect(byType("ProfilePage")!.mainEntity).toEqual({ "@id": `${base}/#person` });
+      }
 
       const csp = await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
       expect(csp, "violaciones de CSP").toEqual([]);
