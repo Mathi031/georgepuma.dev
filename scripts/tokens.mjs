@@ -1,10 +1,10 @@
 /**
  * Tokens de color compartidos para scripts. La fuente de verdad es
- * src/app/globals.css (@theme inline): este módulo la parsea en vez de
+ * src/app/globals.css (@theme static): este módulo la parsea en vez de
  * duplicar hexes.
  *
- * Formato esperado: `--color-x: #hex`. El sistema es light-only, así que ya no
- * hay light-dark() ni paleta oscura. Si el CSS cambia de forma, esto falla
+ * Formato esperado: `--color-x: #hex`. Los assets usan siempre el tema claro,
+ * que es el que abre el sitio y el que va primero en el CSS. Si el CSS cambia de forma, esto falla
  * ruidosamente en vez de generar assets con colores viejos.
  *
  * Ojo: este módulo no pasa por lint ni typecheck (allowJs: false) y el CI no
@@ -31,7 +31,14 @@ for (const [, name, hex] of css.matchAll(RE)) {
   palette[name] = hex;
 }
 
-for (const name of ["bg", "text", "text-secondary", "primary", "accent-muted"]) {
+/** Paradas de un gradiente lineal del tema claro, en orden. */
+export function gradientStops(name) {
+  const stops = css.match(new RegExp(`--gradient-${name}:([^;]+);`))?.[1].match(/#[0-9a-f]{6}/gi);
+  if (stops?.length !== 3) throw new Error(`--gradient-${name}: se esperaban tres paradas`);
+  return stops;
+}
+
+for (const name of ["bg", "text", "text-secondary", "primary", "on-gradient"]) {
   if (!palette[name]) {
     throw new Error(`token --color-${name} no encontrado en globals.css`);
   }
