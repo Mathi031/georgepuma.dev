@@ -7,8 +7,8 @@
  *   public/icon-192.png     PWA / Android, referenciado en src/app/manifest.ts
  *   public/icon-512.png     idem
  *
- * El monograma es la "G" de Hanken Grotesk a peso 600, tinta sobre fondo, sin
- * marco ni radio. Dos colores y nada más: `text` y `bg` de globals.css.
+ * El monograma es la "G" de Hanken Grotesk a peso 600, sin marco ni radio, con
+ * `on-gradient` sobre `--gradient-fill`: el mismo par que el botón principal.
  *
  * El path está congelado porque el navegador que pinta un favicon SVG no tiene
  * acceso a la fuente. Se extrajo con fontTools (python3) del woff2 que ya vive
@@ -22,13 +22,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import pngToIco from "png-to-ico";
-import { palette } from "./tokens.mjs";
+import { gradientStops, palette } from "./tokens.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = join(root, "src/app");
 const pub = join(root, "public");
 
-const { bg, text } = palette;
+const ink = palette["on-gradient"];
+const [c1, c2, c3] = gradientStops("fill");
+const gradient = `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset=".52" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/></linearGradient>`;
 
 // "G" de Hanken Grotesk wght 600, unitsPerEm 1000, coordenadas y-up.
 // bbox x 42.8..675, y -14.4..711.4 (con overshoot); cap height 697.
@@ -49,8 +51,9 @@ const baseline = (CANVAS + CAP * S) / 2;
 const r2 = (n) => Math.round(n * 100) / 100;
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" fill="${bg}"/>
-  <path transform="translate(${r2(tx)} ${r2(baseline)}) scale(${r2(S)} -${r2(S)})" fill="${text}" d="${G_PATH}"/>
+  ${gradient}
+  <rect width="32" height="32" fill="url(#g)"/>
+  <path transform="translate(${r2(tx)} ${r2(baseline)}) scale(${r2(S)} -${r2(S)})" fill="${ink}" d="${G_PATH}"/>
 </svg>
 `;
 
@@ -66,13 +69,15 @@ writeFileSync(join(app, "favicon.ico"), await pngToIco([await raster(16), await 
 console.log("src/app/favicon.ico");
 
 // iOS enmascara las esquinas y no añade padding: el monograma se encoge al 80%
-// del lienzo para que la G no roce el radio del recorte.
+// del lienzo para que la G no roce el radio del recorte. El fondo se pinta a
+// sangre y se quita el del monograma, que dejaría ver su cuadro.
 const inset = (size, ratio) => {
   const inner = size * ratio;
   const off = (size - inner) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">
-  <rect width="${size}" height="${size}" fill="${bg}"/>
-  <svg x="${off}" y="${off}" width="${inner}" height="${inner}" viewBox="0 0 32 32">${svg.replace(/<\/?svg[^>]*>/g, "")}</svg>
+  ${gradient}
+  <rect width="${size}" height="${size}" fill="url(#g)"/>
+  <svg x="${off}" y="${off}" width="${inner}" height="${inner}" viewBox="0 0 32 32">${svg.match(/<path[^>]*>/)[0]}</svg>
 </svg>`;
 };
 

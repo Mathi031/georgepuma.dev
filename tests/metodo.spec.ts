@@ -6,13 +6,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  * contenido diga hoy.
  *
  * Contrato de marcado que asume:
- *   - la sección es #metodo y contiene dos bloques `div` de retícula, cada uno
- *     con su kicker `p.font-mono` como primer hijo;
- *   - el pipeline es `figure ol[aria-label]` con seis `li`, y la caja de cada
- *     paso es el último `span` del `li`;
- *   - la cita es un `blockquote` con regla izquierda y sin fondo;
- *   - la lista de calidad es el `ol` del segundo bloque, con el numeral en un
- *     `span[aria-hidden]`.
+ *   - el pipeline es `figure ol[aria-label]` con seis `li`; cada `li` es la
+ *     caja, con el nombre en el primer `span` y el número en otro oculto al
+ *     lector de pantalla;
+ *   - la cita es un `blockquote` en gradiente, junto al texto;
+ *   - la lista de calidad es el único `ul` de la sección.
  */
 
 const SECTION = "#metodo";
@@ -22,12 +20,8 @@ const STEPS = ["webhook", "validación", "contexto", "subagentes", "dos etapas",
 const QUALITY_KICKER = "Calidad como práctica";
 const FLOW_KICKER = "Flujo asistido por IA";
 const QUALITY_ITEMS = 4;
-/** Track de la columna de margen en la retícula 3/9. */
-const MARGIN_TRACK = 288;
 
-const boxes = (page: Page) => page.locator(`${PIPELINE} li > span:last-child`);
-/** Los dos bloques de retícula de la sección, en orden: flujo y calidad. */
-const blocks = (page: Page) => page.locator(`${SECTION} > div`);
+const boxes = (page: Page) => page.locator(`${PIPELINE} > li`);
 const quote = (page: Page) => page.locator(`${SECTION} blockquote`);
 
 async function box(el: Locator) {
@@ -54,21 +48,6 @@ async function gridTracks(el: Locator) {
   });
 }
 
-/** Valor resuelto de un token del sistema, para no hardcodear el rgb. */
-async function token(page: Page, name: string) {
-  return page.evaluate(
-    (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(),
-    name,
-  );
-}
-
-/** Convierte #rrggbb al rgb() que devuelve getComputedStyle. */
-function toRgb(hex: string) {
-  const h = hex.replace("#", "");
-  const n = parseInt(h, 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-}
-
 async function rects(loc: Locator) {
   return loc.evaluateAll((els) =>
     els.map((el) => {
@@ -84,51 +63,40 @@ async function rects(loc: Locator) {
 }
 
 test.describe("cabecera", () => {
-  test("el H2 es «Cómo trabajo», la meta va numerada 02 y hay lead", async ({ page }) => {
+  test("el H2 es «Cómo trabajo», no va numerado y hay lead", async ({ page }) => {
     await page.goto("/");
     const section = page.locator(SECTION);
     await expect(section.locator("h2")).toHaveText("Cómo trabajo");
-    // nbsp alrededor del separador, igual que el resto de metas del sistema.
-    expect(await section.locator("p.font-mono").first().textContent()).toBe("02 · Método");
-    await expect(section.locator("p.text-lead")).toHaveCount(1);
+    await expect(section.getByText(/^0\d\s*·/)).toHaveCount(0);
+    await expect(section.locator("p.text-lead-lg")).toHaveCount(1);
+    for (const kicker of [FLOW_KICKER, QUALITY_KICKER]) {
+      await expect(section.getByText(kicker, { exact: true })).toBeVisible();
+    }
   });
 });
 
-test.describe("retícula 3/9", () => {
-  for (const width of [1024, 1280]) {
-    test(`en ${width} los dos bloques dejan la meta en la columna de ${MARGIN_TRACK}`, async ({
+test.describe("cita y texto", () => {
+  for (const [width, columns] of [
+    [1280, 2],
+    [768, 1],
+    [390, 1],
+  ] as const) {
+    test(`en ${width} van en ${columns === 2 ? "dos columnas iguales" : "una columna, con la cita antes"}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      for (const kicker of [FLOW_KICKER, QUALITY_KICKER]) {
-        const el = page.locator(SECTION).getByText(kicker, { exact: true });
-        const tracks = await gridTracks(el);
-        expect(tracks, `${kicker}: vive en un grid`).not.toBeNull();
-        expect(tracks!.length, `${kicker}: número de tracks`).toBe(2);
-        expect(tracks![0], `${kicker}: track de margen`).toBe(MARGIN_TRACK);
-        // 3/9 de 1120 sería 280/840; el sistema fija 288 y el resto es el 9.
-        expect(tracks![1]!, `${kicker}: track de contenido`).toBeGreaterThan(tracks![0]! * 2);
-      }
-    });
-  }
-
-  for (const width of [390, 768]) {
-    test(`en ${width} los bloques se apilan y la meta queda encima`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto("/");
-      for (const kicker of [FLOW_KICKER, QUALITY_KICKER]) {
-        const el = page.locator(SECTION).getByText(kicker, { exact: true });
-        const tracks = await gridTracks(el);
-        expect(tracks!.length, `${kicker}: una sola columna`).toBe(1);
-        const kickerBox = await box(el);
-        const sibling = await box(
-          page.locator(SECTION).getByText(kicker, { exact: true }).locator("xpath=following-sibling::*[1]"),
-        );
-        expect(kickerBox.y, `${kicker}: va encima del contenido`).toBeLessThan(sibling.y);
-        expect(Math.round(kickerBox.x), `${kicker}: misma x que el contenido`).toBe(
-          Math.round(sibling.x),
-        );
+      const kicker = page.locator(SECTION).getByText(FLOW_KICKER, { exact: true });
+      const tracks = (await gridTracks(quote(page)))!;
+      expect(tracks.length).toBe(columns);
+      const q = await box(quote(page));
+      const k = await box(kicker);
+      if (columns === 2) {
+        expect(Math.abs(tracks[0]! - tracks[1]!)).toBeLessThanOrEqual(1);
+        expect(k.x).toBeGreaterThanOrEqual(q.x + q.width);
+      } else {
+        expect(k.y).toBeGreaterThanOrEqual(q.y + q.height);
+        expect(Math.round(k.x)).toBe(Math.round(q.x));
       }
     });
   }
@@ -138,10 +106,11 @@ test.describe("pipeline", () => {
   test("es una lista ordenada de seis pasos con su nombre accesible", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(PIPELINE)).toHaveAttribute("aria-label", PIPELINE_ARIA);
-    await expect(boxes(page)).toHaveText(STEPS);
+    await expect(boxes(page).locator("span:first-child")).toHaveText(STEPS);
+    await expect(boxes(page).locator("span[aria-hidden]")).toHaveText(["1", "2", "3", "4", "5", "6"]);
   });
 
-  for (const width of [768, 1280]) {
+  for (const width of [1024, 1280]) {
     test(`en ${width} las seis cajas van en una fila con altura uniforme`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
@@ -152,35 +121,21 @@ test.describe("pipeline", () => {
       for (let i = 1; i < r.length; i++) {
         expect(r[i]!.x, `la caja ${i} va a la derecha de la anterior`).toBeGreaterThan(r[i - 1]!.x);
       }
-      // Las flechas apuntan a la derecha: sin rotación.
-      const rotations = await page
-        .locator(`${PIPELINE} svg`)
-        .evaluateAll((els) => els.map((el) => getComputedStyle(el).rotate));
-      expect(rotations.length).toBe(5);
-      expect(new Set(rotations), `rotate de las flechas: ${rotations.join(", ")}`).toEqual(
-        new Set(["none"]),
-      );
     });
   }
 
-  test("en 390 las cajas se apilan en columna con altura uniforme", async ({ page }) => {
+  test("en 390 las cajas se apilan en columna y solo crece la última", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/");
     const r = await rects(boxes(page));
     expect(r.length).toBe(6);
     expect(new Set(r.map((b) => b.x)).size, `x de las cajas: ${r.map((b) => b.x).join(", ")}`).toBe(1);
     expect(new Set(r.map((b) => b.w)).size, `ancho de las cajas: ${r.map((b) => b.w).join(", ")}`).toBe(1);
-    expect(new Set(r.map((b) => b.h)).size, `alto de las cajas: ${r.map((b) => b.h).join(", ")}`).toBe(1);
+    expect(new Set(r.slice(0, 5).map((b) => b.h)).size, `alto de las cajas: ${r.map((b) => b.h).join(", ")}`).toBe(1);
+    expect(r[5]!.h).toBeGreaterThan(r[0]!.h);
     for (let i = 1; i < r.length; i++) {
       expect(r[i]!.y, `la caja ${i} va debajo de la anterior`).toBeGreaterThan(r[i - 1]!.y);
     }
-    // Las flechas giran a vertical cuando la lista es columna.
-    const rotations = await page
-      .locator(`${PIPELINE} svg`)
-      .evaluateAll((els) => els.map((el) => getComputedStyle(el).rotate));
-    expect(new Set(rotations), `rotate de las flechas: ${rotations.join(", ")}`).toEqual(
-      new Set(["90deg"]),
-    );
     expect(await overflow(page), "overflow del documento").toBe(0);
     const inner = await page
       .locator(SECTION)
@@ -188,24 +143,13 @@ test.describe("pipeline", () => {
     expect(inner, "overflow dentro de #metodo").toBeLessThanOrEqual(0);
   });
 
-  test("solo el último paso va destacado con el color primario", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+  test("solo el último paso va en gradiente", async ({ page }) => {
     await page.goto("/");
-    const primary = toRgb(await token(page, "--color-primary"));
-    const accentMuted = toRgb(await token(page, "--color-accent-muted"));
-    const styles = await boxes(page).evaluateAll((els) =>
-      els.map((el) => {
-        const s = getComputedStyle(el);
-        return { border: s.borderTopColor, bg: s.backgroundColor };
-      }),
+    const images = await boxes(page).evaluateAll((els) =>
+      els.map((el) => getComputedStyle(el).backgroundImage),
     );
-    const last = styles[styles.length - 1]!;
-    expect(last.border, "borde del último paso").toBe(primary);
-    expect(last.bg, "fondo del último paso").toBe(accentMuted);
-    for (const [i, s] of styles.slice(0, -1).entries()) {
-      expect(s.border, `borde del paso ${i}`).not.toBe(primary);
-      expect(s.bg, `fondo del paso ${i}`).not.toBe(accentMuted);
-    }
+    expect(images.slice(0, 5)).toEqual(Array(5).fill("none"));
+    expect(images[5]).toContain("linear-gradient");
   });
 
   test("la figura lleva pie de foto", async ({ page }) => {
@@ -217,31 +161,21 @@ test.describe("pipeline", () => {
 });
 
 test.describe("cita", () => {
-  test("no lleva caja ni fondo: solo regla izquierda", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+  test("va en gradiente de texto, sin caja ni regla", async ({ page }) => {
     await page.goto("/");
-    const s = await quote(page).evaluate((el) => {
+    const border = await quote(page).evaluate((el) => getComputedStyle(el).borderWidth);
+    expect(border).toBe("0px");
+    const s = await quote(page).locator("p").evaluate((el) => {
       const c = getComputedStyle(el);
-      return {
-        bg: c.backgroundColor,
-        top: c.borderTopWidth,
-        right: c.borderRightWidth,
-        bottom: c.borderBottomWidth,
-        left: c.borderLeftWidth,
-        leftColor: c.borderLeftColor,
-      };
+      return { image: c.backgroundImage, clip: c.backgroundClip };
     });
-    expect(s.bg, "fondo").toBe("rgba(0, 0, 0, 0)");
-    expect(s.top, "borde superior").toBe("0px");
-    expect(s.right, "borde derecho").toBe("0px");
-    expect(s.bottom, "borde inferior").toBe("0px");
-    expect(s.left, "regla izquierda").toBe("1px");
-    expect(s.leftColor, "color de la regla").toBe(toRgb(await token(page, "--color-text")));
+    expect(s.image).toContain("linear-gradient");
+    expect(s.clip).toBe("text");
   });
 
   for (const [width, size] of [
-    [1280, "22px"],
-    [390, "18px"],
+    [1280, "44px"],
+    [390, "30px"],
   ] as const) {
     test(`el texto de la cita mide ${size} en ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -254,16 +188,10 @@ test.describe("cita", () => {
 });
 
 test.describe("calidad como práctica", () => {
-  test("cuatro ítems numerados 01–04 sin viñeta del navegador", async ({ page }) => {
+  test("cuatro ítems sin viñeta del navegador", async ({ page }) => {
     await page.goto("/");
-    const block = blocks(page).last();
-    await expect(block.locator("p.font-mono").first()).toHaveText(QUALITY_KICKER);
-    const items = block.locator("ol > li");
+    const items = page.locator(`${SECTION} ul > li`);
     await expect(items).toHaveCount(QUALITY_ITEMS);
-    const numerals = await items
-      .locator("span[aria-hidden]")
-      .evaluateAll((els) => els.map((el) => (el.textContent ?? "").trim()));
-    expect(numerals).toEqual(["01", "02", "03", "04"]);
     const markers = await items.evaluateAll((els) =>
       els.map((el) => getComputedStyle(el).listStyleType),
     );

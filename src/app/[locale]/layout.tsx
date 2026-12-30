@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Analytics } from "@vercel/analytics/next";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { enContentReady, routing } from "@/i18n/routing";
+import { ThemeScript } from "@/components/ThemeScript";
 import { content, identity, type Locale } from "@/content/site";
 import { robotsFor, siteUrl } from "@/lib/seo";
 // JetBrains Mono viene de Fontsource: un archivo por subset cubre todos los
@@ -61,8 +63,10 @@ export default async function LocaleLayout({
   const contentLang = enContentReady ? locale : routing.defaultLocale;
 
   return (
-    <html lang={contentLang}>
+    // suppressHydrationWarning: ThemeScript añade data-theme antes de hidratar.
+    <html lang={contentLang} suppressHydrationWarning>
       <head>
+        <ThemeScript nonce={(await headers()).get("x-nonce") ?? undefined} />
         {/* Dos fuentes precargadas: Hanken (H1) e Inter (lead, el elemento
             LCP). La mono entra por CSS con font-display: swap. */}
         <link

@@ -198,7 +198,7 @@ test.describe("hero", () => {
     });
   }
 
-  test("los iconos de GitHub, LinkedIn y Email tienen nombre accesible y target 44x44", async ({ page }) => {
+  test("los enlaces de GitHub, LinkedIn y Email tienen nombre accesible y target 44x44", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/");
     for (const name of ["GitHub", "LinkedIn", "Email"]) {
@@ -208,6 +208,23 @@ test.describe("hero", () => {
     }
   });
 });
+
+for (const [route, alt] of [
+  ["/", "Retrato de George Puma"],
+  ["/en", "Portrait of George Puma"],
+] as const) {
+  test(`la foto del hero en ${route} lleva alt, medidas y no es perezosa`, async ({ page }) => {
+    await page.goto(route);
+    const img = hero(page).getByRole("img", { name: alt, exact: true });
+    await expect(img).toHaveCount(1);
+    await expect(img).toHaveAttribute("width", "640");
+    await expect(img).toHaveAttribute("height", "800");
+    expect(await img.getAttribute("loading")).toBeNull();
+    await expect
+      .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+      .toBe(true);
+  });
+}
 
 test.describe("estado activo de la nav", () => {
   test("al llegar a #experiencia solo ese enlace lleva aria-current", async ({ page }) => {

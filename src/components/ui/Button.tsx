@@ -8,20 +8,21 @@ type Variant = "primary" | "secondary" | "tertiary";
  * ejecuta una acción y "enlace" cuando navega.
  */
 const base =
-  "inline-flex min-h-11 items-center justify-center gap-2 text-label font-medium motion-link";
+  "inline-flex items-center justify-center gap-2 motion-link";
 
 const variants: Record<Variant, string> = {
   primary:
-    "rounded-md bg-primary px-5 text-white hover:bg-primary-hover active:bg-ink " +
-    "disabled:bg-surface-muted disabled:text-muted disabled:cursor-not-allowed",
+    "min-h-14 rounded-full bg-(image:--gradient-fill) px-8 text-body font-semibold text-on-gradient " +
+    "not-disabled:hover:bg-none not-disabled:hover:bg-ink not-disabled:hover:text-bg " +
+    "disabled:bg-none disabled:bg-surface-muted disabled:text-muted disabled:cursor-not-allowed",
   // En disabled el relleno pasa a surface-muted, igual que el primario: un
   // borde de 1.3:1 sobre bg no basta por sí solo para comunicar el estado.
   secondary:
-    "rounded-md border border-ink px-5 text-ink hover:border-primary hover:text-primary " +
+    "min-h-14 rounded-full border border-ink px-8 text-body font-semibold text-ink hover:border-primary hover:text-primary " +
     "active:bg-surface-muted disabled:border-rule disabled:bg-surface-muted " +
     "disabled:text-muted disabled:cursor-not-allowed",
   tertiary:
-    "text-body-small text-primary underline underline-offset-[3px] hover:text-primary-hover " +
+    "min-h-12 text-caption font-medium text-primary underline underline-offset-4 hover:text-primary-hover " +
     "disabled:text-muted disabled:no-underline disabled:cursor-not-allowed",
 };
 

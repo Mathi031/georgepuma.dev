@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * Diagrama de esquema de Notable Learning en la home. La figura lleva dos SVG
  * con la misma información: el horizontal (viewBox de 480) y el vertical
- * (viewBox de 360) para móvil, conmutados solo por CSS en 431 px. Los tests
+ * (viewBox de 300) para móvil, conmutados solo por CSS en 431 px. Los tests
  * afirman que en cada ancho se ve exactamente uno, que el texto del visible no
  * baja del mínimo de 11 px del design system, y que los dos SVG cuentan lo
  * mismo (comparación DOM contra DOM, sin valores copiados del contenido).
@@ -33,7 +33,7 @@ for (const width of VERTICAL) {
   test(`en ${width} se ve el vertical y no el horizontal`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    expect(await visibleViewBoxWidth(page)).toBe(360);
+    expect(await visibleViewBoxWidth(page)).toBe(300);
     await expect(page.locator(`${FIGURE} svg[role=img]`)).toHaveCount(2);
   });
 }
@@ -85,7 +85,7 @@ for (const width of [360, 1280]) {
   test(`en ${width} el diagrama visible tiene exactamente un nodo destacado`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    await expect(page.locator(`${VISIBLE} rect[fill="var(--color-accent-muted)"]`)).toHaveCount(1);
+    await expect(page.locator(`${VISIBLE} rect[fill="var(--color-primary)"]`)).toHaveCount(1);
   });
 
   test(`axe sin violaciones en la home a ${width}`, async ({ page }) => {

@@ -139,9 +139,24 @@ for (const locale of locales) {
       }
 
       expect(m.ldjson).toHaveLength(1);
-      const data = JSON.parse(m.ldjson[0]!) as { "@type": string; inLanguage: string };
-      expect(data["@type"]).toBe(isHome ? "Person" : "TechArticle");
-      expect(data.inLanguage).toBe(locale);
+      type Node = Record<string, unknown> & { "@type": string };
+      const data = JSON.parse(m.ldjson[0]!) as Node & { "@graph"?: Node[] };
+      const nodes = data["@graph"] ?? [data];
+      const byType = (type: string) => nodes.find((n) => n["@type"] === type);
+      expect(nodes.map((n) => n["@type"])).toEqual(
+        isHome ? ["WebSite", "ProfilePage", "Person"] : ["TechArticle"],
+      );
+      expect(byType(isHome ? "ProfilePage" : "TechArticle")!.inLanguage).toBe(locale);
+      // La misma entidad en todas las rutas: mismo @id, nombre y URL.
+      const person = isHome ? byType("Person") : byType("TechArticle")!.author;
+      expect(person).toMatchObject({
+        "@id": `${base}/#person`,
+        name: "George Puma",
+        url: `${base}/`,
+      });
+      if (isHome) {
+        expect(byType("ProfilePage")!.mainEntity).toEqual({ "@id": `${base}/#person` });
+      }
 
       const csp = await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
       expect(csp, "violaciones de CSP").toEqual([]);
@@ -173,8 +188,8 @@ test("la home declara la antigüedad en años, en la meta y en el hero", async (
     // Límite de corte de Google: por encima de 155 la descripción se trunca.
     expect(d.length, `largo de la descripción de ${locale}`).toBeLessThan(155);
 
-    // El lead del hero es el primer párrafo tras el h1.
-    const lead = (await page.locator("main h1 + p").first().innerText()).trim();
+    // El lead del hero: el único párrafo con esa clase en la primera sección.
+    const lead = (await page.locator("main section").first().locator("p.text-lead").innerText()).trim();
     expect(lead, `lead de ${locale}`).toMatch(EXPECTED[locale]!);
     expect(lead, `lead de ${locale} no usa el año de inicio`).not.toMatch(START_YEAR);
   }

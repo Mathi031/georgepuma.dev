@@ -23,7 +23,7 @@ export function CodeBlock({
       tabIndex={0}
       role="region"
       aria-label={label}
-      className={`grid-safe overflow-x-auto rounded-sm border border-rule bg-surface-muted p-step-16 font-mono text-code text-ink ${className}`}
+      className={`overflow-x-auto rounded-sm border border-rule bg-surface-muted p-4 font-mono text-code text-ink ${className}`}
     >
       <code>
         {lines.map((line, i) => (

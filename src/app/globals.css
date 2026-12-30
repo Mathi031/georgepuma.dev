@@ -28,135 +28,274 @@
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Sistema light-only: no hay modo oscuro, ni light-dark(), ni variante dark:.
+/* Dos temas: claro por defecto, oscuro con data-theme="dark" en <html>. No se
+   sigue la preferencia del sistema: el sitio abre en claro y quien quiera el
+   oscuro lo elige con el botón (ver ThemeToggle y ThemeScript). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-   @theme inline (no @theme a secas) porque los alias de uso referencian otros
-   tokens con var(); en un @theme normal el valor no se resuelve en el punto de
-   declaración. */
-@theme inline {
-  /* Color. Los ratios de contraste se verifican por par en tests/contrast.spec.ts. */
-  --color-bg: #f6f6f4;
+/* static: emite todos los tokens aunque ninguna utilidad los use, porque los
+   SVG y los style={{}} los citan con var() y Tailwind no siempre los detecta. */
+@theme static {
+  /* Color, tema claro. Los ratios de contraste se verifican por par y por tema
+     en tests/contrast.spec.ts. */
+  --color-bg: #f7fbf4;
   --color-surface: #ffffff;
-  --color-surface-muted: #edeeea;
-  --color-border: #d9dad6;
-  --color-border-hover: #dedfda;
-  --color-rule-strong: #17181c;
-  --color-text: #17181c;
-  --color-text-secondary: #585b66;
-  --color-primary: #1b3a5c;
-  --color-primary-hover: #2b5a8c;
-  --color-accent-muted: #e4ebf3;
+  --color-surface-muted: #e9f1e4;
+  --color-border: #cfdccb;
+  --color-text: #0c1f17;
+  --color-text-secondary: #44584d;
+  --color-primary: #0a5f45;
+  --color-primary-hover: #0c1f17;
+  --color-on-primary: #ffffff;
+  --color-accent-muted: #d9f2d3;
   --color-success: #196b45;
   --color-warning: #7d5400;
   --color-error: #b3261e;
-  --color-info: var(--color-primary);
-  --color-focus: #1b3a5c;
+  --color-focus: #0a5f45;
+  /* Tinta sobre el gradiente de relleno: la misma en los dos temas. */
+  --color-on-gradient: #06120d;
 
-  /* Alias de uso: evitan text-text y border-border sin duplicar el hex. */
+  /* Alias de uso: evitan text-text y border-border. */
   --color-ink: var(--color-text);
   --color-muted: var(--color-text-secondary);
   --color-rule: var(--color-border);
 
-  /* Tipografía. Hanken Grotesk solo para h1/h2. */
+  /* Tipografía: Hanken en titulares, Inter en cuerpo, JetBrains Mono solo en
+     métricas, fechas, stack y código. */
   --font-display: "Hanken Grotesk Variable", system-ui, sans-serif;
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  /* --text-*: initial cierra el contrato: si un tamaño no está aquí, no
-     existe en el sitio. Los valores móviles van en media queries más abajo,
-     no en clamp(): son números exactos por rango, sin unidades vw. */
+  /* --text-*: initial cierra el contrato: si un tamaño no está aquí, no existe
+     en el sitio. Estos son los valores de escritorio; tablet y móvil redefinen
+     las variables por rango más abajo. */
   --text-*: initial;
 
-  --text-h1: 2.875rem; /* 46px */
-  --text-h1--line-height: 1.1;
-  --text-h1--letter-spacing: -0.015em;
+  --text-h1-case: 7.5rem; /* 120px, nombre del proyecto en su caso */
+  --text-h1-case--line-height: 0.95;
+  --text-h1-case--letter-spacing: -0.035em;
 
-  --text-h2: 2rem; /* 32px */
-  --text-h2--line-height: 1.2;
-  --text-h2--letter-spacing: -0.015em;
+  --text-h1: 5.75rem; /* 92px */
+  --text-h1--line-height: 0.98;
+  --text-h1--letter-spacing: -0.035em;
 
-  --text-h3-featured: 1.375rem; /* 22px */
-  --text-h3-featured--line-height: 1.3;
-  --text-h3-featured--letter-spacing: -0.01em;
+  --text-h2: 3.5rem; /* 56px */
+  --text-h2--line-height: 1.05;
+  --text-h2--letter-spacing: -0.03em;
 
-  --text-h3: 1.25rem; /* 20px */
-  --text-h3--line-height: 1.4;
-  --text-h3--letter-spacing: -0.01em;
+  --text-h3: 3rem; /* 48px, nombre de proyecto */
+  --text-h3--line-height: 1.05;
+  --text-h3--letter-spacing: -0.02em;
 
-  --text-lead: 1.25rem; /* 20px */
-  --text-lead--line-height: 1.5;
+  --text-quote: 2.75rem; /* 44px */
+  --text-quote--line-height: 1.15;
+  --text-quote--letter-spacing: -0.02em;
+
+  --text-h4: 2rem; /* 32px */
+  --text-h4--line-height: 1.15;
+  --text-h4--letter-spacing: -0.02em;
+
+  --text-h5: 1.5rem; /* 24px */
+  --text-h5--line-height: 1.2;
+  --text-h5--letter-spacing: -0.01em;
+
+  --text-lead-lg: 1.375rem; /* 22px */
+  --text-lead-lg--line-height: 1.5;
+
+  --text-lead: 1.1875rem; /* 19px */
+  --text-lead--line-height: 1.6;
 
   --text-body: 1.0625rem; /* 17px */
   --text-body--line-height: 1.65;
 
+  --text-caption: 1rem; /* 16px */
+  --text-caption--line-height: 1.55;
+
   --text-body-small: 0.9375rem; /* 15px */
   --text-body-small--line-height: 1.6;
 
-  --text-metadata: 0.78125rem; /* 12.5px */
-  --text-metadata--line-height: 1.5;
-  --text-metadata--letter-spacing: 0.07em;
+  --text-metadata: 0.8125rem; /* 13px */
+  --text-metadata--line-height: 1.6;
 
-  --text-label: 0.8125rem; /* 13px */
+  --text-label: 0.875rem; /* 14px */
   --text-label--line-height: 1.4;
-  --text-label--letter-spacing: 0.01em;
 
   --text-code: 0.875rem; /* 14px */
   --text-code--line-height: 1.6;
 
-  --text-caption: 0.875rem; /* 14px */
-  --text-caption--line-height: 1.5;
+  /* Numerales mono: portada, caso, destacado y fila. */
+  --text-numeral-hero: 2.5rem; /* 40px */
+  --text-numeral-hero--line-height: 1.15;
+  --text-numeral-hero--letter-spacing: -0.03em;
+  --text-numeral-case: 2.125rem; /* 34px */
+  --text-numeral-case--line-height: 1.15;
+  --text-numeral-case--letter-spacing: -0.03em;
+  --text-numeral-featured: 1.75rem; /* 28px */
+  --text-numeral-featured--line-height: 1.15;
+  --text-numeral-featured--letter-spacing: -0.03em;
+  --text-numeral-row: 1.5rem; /* 24px */
+  --text-numeral-row--line-height: 1.15;
+  --text-numeral-row--letter-spacing: -0.03em;
 
-  --text-footnote: 0.8125rem; /* 13px */
-  --text-footnote--line-height: 1.5;
+  --radius-sm: 2px; /* código */
+  --radius-md: 4px;
 
-  /* Numeral mono en tres tamaños: hero 20, fila 17, lista 15. */
-  --text-numeral: 1.25rem; /* 20px */
-  --text-numeral--line-height: 1.3;
-  --text-numeral-row: 1.0625rem; /* 17px */
-  --text-numeral-row--line-height: 1.4;
-  --text-numeral-list: 0.9375rem; /* 15px */
-  --text-numeral-list--line-height: 1.4;
+  --container-page: 1280px;
+}
 
-  /* Alias en retirada: las páginas de caso aún usan la escala vieja. Sin
-     estos alias la clase desaparece en silencio y el texto cae al tamaño
-     heredado sin fallar el build. Cuando grep -rE "text-(micro|small|title|display)"
-     src/ salga vacío, este bloque se borra.
-       micro -> metadata (12.5)   small -> body-small (15)
-       title -> body (17)         display-md -> h3-featured (22)
-       display -> h1 (46) */
-  --text-micro: 0.78125rem;
-  --text-micro--line-height: 1.5;
-  --text-small: 0.9375rem;
-  --text-small--line-height: 1.6;
-  --text-title: 1.0625rem;
-  --text-title--line-height: 1.5;
-  --text-display-md: 1.375rem;
-  --text-display-md--line-height: 1.3;
-  --text-display-md--letter-spacing: -0.01em;
-  --text-display: 2.875rem;
-  --text-display--line-height: 1.1;
-  --text-display--letter-spacing: -0.015em;
+/* Gradientes. `fill` lleva tinta oscura encima; `text` es su versión para
+   letra: en claro va más oscura porque el relleno no llega a 3:1 sobre bg. */
+:root {
+  color-scheme: light;
+  --gradient-fill: linear-gradient(100deg, #34dbb0, #a3e635 52%, #fde047);
+  --gradient-text: linear-gradient(100deg, #04785a, #2f7d1a 52%, #677a06);
+  --gradient-frame:
+    radial-gradient(circle at 85% 10%, #fde047 0, transparent 55%),
+    radial-gradient(circle at 20% 90%, #34dbb0 0, transparent 60%),
+    radial-gradient(circle at 0% 0%, #0f9c78 0, transparent 55%), #8fdc55;
+  --glow: #c9f2c4;
+  --aurora: url("/aurora-light.webp");
 
-  /* Spacing con nombre propio (step-*). No se cierra el namespace con
-     --spacing-*: initial porque las páginas de caso usan la escala por defecto
-     (px-5, gap-x-5, mt-7...) y cerrarlo no falla el build: Tailwind descarta
-     la clase en silencio y el espaciado se pierde. Cuando nada use la escala
-     por defecto, se añade --spacing-*: initial. */
-  --spacing-step-4: 0.25rem;
-  --spacing-step-8: 0.5rem;
-  --spacing-step-12: 0.75rem;
-  --spacing-step-16: 1rem;
-  --spacing-step-24: 1.5rem;
-  --spacing-step-32: 2rem;
-  --spacing-step-48: 3rem;
-  --spacing-step-64: 4rem;
-  --spacing-step-96: 6rem;
-  --spacing-step-128: 8rem;
+  /* Los cinco primeros pasos del pipeline; el sexto usa --gradient-fill. */
+  --step-1: #0f5a45;
+  --step-2: #13674a;
+  --step-3: #17714b;
+  --step-4: #1f7a48;
+  --step-5: #2a7d3c;
 
-  --radius-sm: 2px; /* chips, badges, capturas, código */
-  --radius-md: 4px; /* botones, cards */
+  /* Panel de cada proyecto, por slug. */
+  --panel-cleo-spa:
+    radial-gradient(circle at 90% 0%, #8ff0c0 0, transparent 60%),
+    radial-gradient(circle at 0% 100%, #0a4a4a 0, transparent 60%), #0f8a6c;
+  --panel-ronatello:
+    radial-gradient(circle at 80% 0%, #ffd95e 0, transparent 55%),
+    radial-gradient(circle at 0% 100%, #b3261e 0, transparent 65%), #f08a24;
+  --panel-studio-equilibrio:
+    radial-gradient(circle at 90% 0%, #a7f3d0 0, transparent 60%),
+    radial-gradient(circle at 0% 100%, #0b3f4a 0, transparent 60%), #12838a;
+  --panel-projsync:
+    radial-gradient(circle at 95% 0%, #6fa324 0, transparent 60%),
+    radial-gradient(circle at 0% 100%, #0a2f2a 0, transparent 60%), #17694c;
+}
 
-  --container-page: 1200px;
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #04161a;
+  --color-surface: #0a252b;
+  --color-surface-muted: #10353c;
+  --color-border: #24474e;
+  --color-text: #effcfb;
+  --color-text-secondary: #abcaca;
+  --color-primary: #5eead4;
+  --color-primary-hover: #ff9f87;
+  --color-on-primary: #06120d;
+  --color-accent-muted: #0f3f42;
+  --color-success: #6ee7b7;
+  --color-warning: #fcd34d;
+  --color-error: #fda4a4;
+  --color-focus: #5eead4;
+
+  --gradient-fill: linear-gradient(100deg, #2dd4bf, #a7f3d0 52%, #ff9f87);
+  --gradient-text: var(--gradient-fill);
+  --gradient-frame:
+    radial-gradient(circle at 85% 10%, #ff9f87 0, transparent 55%),
+    radial-gradient(circle at 20% 90%, #2dd4bf 0, transparent 60%),
+    radial-gradient(circle at 0% 0%, #0f6a68 0, transparent 55%), #8fe3cc;
+  --glow: #0f5a5c;
+  --aurora: url("/aurora-dark.webp");
+
+  --step-1: #0d333a;
+  --step-2: #104249;
+  --step-3: #135257;
+  --step-4: #156265;
+  --step-5: #177272;
+
+  --panel-projsync:
+    radial-gradient(circle at 95% 0%, #f08a72 0, transparent 50%),
+    radial-gradient(circle at 0% 100%, #5a1c2e 0, transparent 60%), #a83a25;
+}
+
+/* Tamaños por rango, no con vw: números exactos y sin saltos raros al ampliar
+   el texto. En el tema las variables se resuelven en :root, así que basta con
+   redefinirlas aquí. */
+@media (max-width: 1279px) {
+  :root {
+    --text-h1-case: 6rem; /* 96px */
+    --text-h1: 4.5rem; /* 72px */
+    --text-h2: 3rem; /* 48px */
+    --text-h3: 2.5rem; /* 40px */
+    --text-quote: 2.25rem; /* 36px */
+    --text-numeral-hero: 2rem; /* 32px */
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --text-h1-case: 3.75rem; /* 60px */
+    --text-h1: 2.875rem; /* 46px */
+    --text-h1--line-height: 1.02;
+    --text-h2: 2.5rem; /* 40px */
+    --text-h3: 2.25rem; /* 36px */
+    --text-quote: 1.875rem; /* 30px */
+    --text-h4: 1.5rem; /* 24px */
+    --text-h5: 1.3125rem; /* 21px */
+    --text-lead-lg: 1.125rem; /* 18px */
+    --text-lead: 1.0625rem; /* 17px */
+    --text-numeral-case: 1.75rem; /* 28px */
+    --text-numeral-featured: 1.5rem; /* 24px */
+  }
+}
+
+@media (max-width: 360px) {
+  :root {
+    --text-h1-case: 3.25rem; /* 52px */
+    --text-h1: 2.625rem; /* 42px */
+  }
+}
+
+/* Contenedor del sitio. El fondo de cada sección va a sangre y el contenido
+   alinea aquí. */
+@utility page {
+  width: 100%;
+  max-width: var(--container-page);
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+
+  @media (width >= 48rem) {
+    padding-inline: 2.25rem;
+  }
+  @media (width >= 80rem) {
+    padding-inline: 4rem;
+  }
+}
+
+/* Texto en gradiente. Al imprimir el navegador descarta los fondos y la letra
+   transparente desaparecería. */
+@utility text-gradient {
+  background-image: var(--gradient-text);
+  background-clip: text;
+  color: transparent;
+  /* El recorte sigue la caja de línea: sin este aire corta los descendentes. */
+  padding-bottom: 0.12em;
+
+  @media print {
+    background-image: none;
+    color: var(--color-text);
+  }
+}
+
+/* Superficie de gradiente: todo lo que va encima, enlaces y anillo de foco
+   incluidos, pasa a la tinta oscura en los dos temas. */
+@utility on-gradient {
+  --color-text: var(--color-on-gradient);
+  --color-text-secondary: var(--color-on-gradient);
+  --color-ink: var(--color-on-gradient);
+  --color-muted: var(--color-on-gradient);
+  --color-primary: var(--color-on-gradient);
+  --color-primary-hover: var(--color-on-gradient);
+  --color-focus: var(--color-on-gradient);
+  background-image: var(--gradient-fill);
+  color: var(--color-on-gradient);
 }
 
 /* Motion: los tokens valen 0s por defecto y solo toman su valor real bajo
@@ -164,7 +303,6 @@
    sin duplicar reglas. */
 :root {
   --motion-link: 0s;
-  --motion-card: 0s;
   --motion-accordion: 0s;
   --motion-focus: 0s;
 }
@@ -172,7 +310,6 @@
 @media (prefers-reduced-motion: no-preference) {
   :root {
     --motion-link: color 120ms ease-out, text-decoration-color 120ms ease-out;
-    --motion-card: border-color 150ms ease-out;
     --motion-accordion: opacity 200ms ease-out;
     --motion-focus: outline-color 100ms;
   }
@@ -180,10 +317,6 @@
 
 @utility motion-link {
   transition: var(--motion-link);
-}
-
-@utility motion-card {
-  transition: var(--motion-card);
 }
 
 /* Cuerpo del accordion. Solo opacity: animar la altura obliga a medirla con
@@ -233,53 +366,4 @@ body {
 @utility break-safe {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* Todo contenedor de grid lleva min-width: 0. */
-@utility grid-safe {
-  min-width: 0;
-}
-
-/* .display / .display-md existen porque las páginas de caso las usan. Antes
-   fijaban el eje wdth de Archivo; Hanken Grotesk no tiene ese eje, así que
-   ahora solo seleccionan la familia display. Se retiran con los alias. */
-.display,
-.display-md {
-  font-family: var(--font-display);
-}
-
-/* Tamaños móviles por rango, no con vw. Solo h1, h2, h3-featured, h3 y lead
-   cambian. Los alias en retirada se mueven con su equivalente. */
-@media (max-width: 767px) {
-  .text-h1,
-  .text-display {
-    font-size: 2.125rem; /* 34px */
-  }
-  .text-h2 {
-    font-size: 1.75rem; /* 28px */
-  }
-  .text-h3-featured,
-  .text-h3,
-  .text-display-md {
-    font-size: 1.125rem; /* 18px */
-    line-height: 1.4;
-  }
-  .text-lead {
-    font-size: 1.125rem; /* 18px */
-  }
-}
-
-@media (max-width: 360px) {
-  .text-h1,
-  .text-display {
-    font-size: 1.875rem; /* 30px */
-  }
-}
-
-/* Escalón intermedio (tablet): entre el H1 completo de desktop y el móvil. */
-@media (min-width: 768px) and (max-width: 1024px) {
-  .text-h1,
-  .text-display {
-    font-size: 2.5rem; /* 40px */
-  }
 }

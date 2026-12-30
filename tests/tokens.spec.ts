@@ -69,17 +69,11 @@ for (const path of PAGES) {
   });
 }
 
-/**
- * El sistema es light-only: no debe quedar rastro del andamiaje de tema.
- * Si alguien reintroduce una utilidad dark: o el atributo data-theme, esto lo
- * dice antes de que llegue a producción.
- */
-test("no queda andamiaje de tema oscuro", async ({ page }) => {
+/** El project "dark" siembra la elección; sin ella el sitio abre en claro. */
+test("cada project corre en su tema", async ({ page }, { project }) => {
   await page.goto("/");
-  expect(await page.getAttribute("html", "data-theme")).toBeNull();
-
-  const scheme = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).colorScheme,
-  );
-  expect(scheme === "normal" || scheme === "light").toBe(true);
+  const dark = project.name === "dark";
+  expect(await page.getAttribute("html", "data-theme")).toBe(dark ? "dark" : null);
+  const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  expect(scheme).toBe(dark ? "dark" : "light");
 });

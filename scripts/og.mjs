@@ -11,7 +11,7 @@ import { chromium } from "@playwright/test"; // NO "playwright": no resuelve con
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { palette } from "./tokens.mjs";
+import { gradientStops, palette } from "./tokens.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "src/app/[locale]");
@@ -23,7 +23,9 @@ const display = font("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-l
 const sans = font("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");
 const mono = font("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2");
 
-const { bg, text, "text-secondary": muted, primary } = palette;
+const { bg, text, "text-secondary": muted } = palette;
+const gradientText = `linear-gradient(100deg, ${gradientStops("text").join(", ")})`;
+const aurora = `data:image/webp;base64,${readFileSync(join(root, "public/aurora-light.webp")).toString("base64")}`;
 
 // Espejo de hero.headline / hero.thesis / hero.evidence en src/content, que
 // no se importa: este script corre fuera de Next.
@@ -118,7 +120,7 @@ const chipsHtml = (chips) =>
   chips
     .map(
       (c) =>
-        `<span class="chip">${c.value} <span class="dot">·</span> <span class="src">${c.source}</span></span>`,
+        `<span class="chip">${c.value} <span class="src">${c.source}</span></span>`,
     )
     .join("");
 
@@ -128,7 +130,6 @@ const html = ({ headline, thesis, chips }) => `<!doctype html>
     font-family: "Hanken Grotesk Variable";
     src: url("${display}") format("woff2-variations");
     font-weight: 100 900;
-    font-stretch: 62% 125%;
   }
   @font-face {
     font-family: "JetBrains Mono Variable";
@@ -138,7 +139,7 @@ const html = ({ headline, thesis, chips }) => `<!doctype html>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
     width: 1200px; height: 630px; padding: 72px;
-    background: ${bg}; color: ${text};
+    background: url("${aurora}") center top / 100% 100% no-repeat ${bg}; color: ${text};
     font-family: "Hanken Grotesk Variable", sans-serif;
     display: flex; flex-direction: column; justify-content: space-between;
     -webkit-font-smoothing: antialiased;
@@ -148,19 +149,12 @@ const html = ({ headline, thesis, chips }) => `<!doctype html>
     font-size: 22px; letter-spacing: 0.03em; color: ${muted};
   }
   h1 {
-    font-size: 54px; font-weight: 700; line-height: 1.08;
-    letter-spacing: -0.02em; font-variation-settings: "wdth" 122;
-    max-width: 24ch; text-wrap: balance;
+    font-size: 84px; font-weight: 700; line-height: 1;
+    letter-spacing: -0.035em; text-wrap: balance;
   }
-  .dot { color: ${primary}; }
   .thesis {
-    /* inline-block + línea propia: la tesis y su subrayado cobre nunca se parten */
-    display: inline-block;
-    margin-top: 0.32em;
-    text-decoration: underline;
-    text-decoration-color: ${primary};
-    text-decoration-thickness: 2px;
-    text-underline-offset: 8px;
+    display: block; width: fit-content; padding-bottom: 0.1em;
+    background: ${gradientText}; background-clip: text; color: transparent;
   }
   /* Fichas de evidencia: tipografía y jerarquía, sin adorno. */
   .chips { display: flex; gap: 40px; margin-top: 40px; }
@@ -173,15 +167,15 @@ const html = ({ headline, thesis, chips }) => `<!doctype html>
 <body>
   <p class="mono">George Puma</p>
   <div>
-    <h1>${headline}<span class="dot">.</span><br><span class="thesis">${thesis}</span></h1>
+    <h1>${headline}. <span class="thesis">${thesis}</span></h1>
     <div class="chips">${chipsHtml(chips)}</div>
   </div>
   <p class="mono">georgepuma.dev</p>
 </body></html>`;
 
 /**
- * Tarjeta de mini-caso: kicker en mono, nombre del proyecto con punto cobre
- * y las mismas fichas calibradas; el pie lleva la ruta localizada — el mismo
+ * Tarjeta de mini-caso: kicker en mono, nombre del proyecto en
+ * gradiente y las mismas fichas; el pie lleva la ruta localizada — el mismo
  * dispositivo de cabecera que usa la página del mini-caso.
  */
 const caseHtml = ({ name, kicker, path, chips }) => `<!doctype html>
@@ -190,7 +184,6 @@ const caseHtml = ({ name, kicker, path, chips }) => `<!doctype html>
     font-family: "Hanken Grotesk Variable";
     src: url("${display}") format("woff2-variations");
     font-weight: 100 900;
-    font-stretch: 62% 125%;
   }
   @font-face {
     font-family: "JetBrains Mono Variable";
@@ -200,7 +193,7 @@ const caseHtml = ({ name, kicker, path, chips }) => `<!doctype html>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
     width: 1200px; height: 630px; padding: 72px;
-    background: ${bg}; color: ${text};
+    background: url("${aurora}") center top / 100% 100% no-repeat ${bg}; color: ${text};
     font-family: "Hanken Grotesk Variable", sans-serif;
     display: flex; flex-direction: column; justify-content: space-between;
     -webkit-font-smoothing: antialiased;
@@ -215,10 +208,11 @@ const caseHtml = ({ name, kicker, path, chips }) => `<!doctype html>
     margin-bottom: 26px;
   }
   h1 {
-    font-size: 82px; font-weight: 700; line-height: 1.05;
-    letter-spacing: -0.02em; font-variation-settings: "wdth" 122;
+    width: fit-content; padding-bottom: 0.1em;
+    font-size: 128px; font-weight: 700; line-height: 1;
+    letter-spacing: -0.035em;
+    background: ${gradientText}; background-clip: text; color: transparent;
   }
-  .dot { color: ${primary}; }
   .chips { display: flex; gap: 40px; margin-top: 44px; }
   .chip {
     display: inline-flex; align-items: baseline; gap: 10px;
@@ -230,7 +224,7 @@ const caseHtml = ({ name, kicker, path, chips }) => `<!doctype html>
   <p class="mono">George Puma</p>
   <div>
     <p class="kicker">${kicker}</p>
-    <h1>${name}<span class="dot">.</span></h1>
+    <h1>${name}</h1>
     <div class="chips">${chipsHtml(chips)}</div>
   </div>
   <p class="mono">${path}</p>

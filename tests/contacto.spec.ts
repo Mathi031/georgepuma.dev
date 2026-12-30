@@ -6,15 +6,11 @@ import { expect, test, type Page } from "@playwright/test";
  * test afirma lo que se aprobó, no lo que el contenido diga hoy.
  *
  * Contrato de marcado que asume:
- *   - #contacto lleva, en orden: la meta numerada del SectionHeading, el h2,
- *     el párrafo de cuerpo, la línea de disponibilidad (un p.font-mono con el
- *     badge y la meta), el correo como enlace mailto y la fila de enlaces
- *     secundarios;
- *   - la meta de disponibilidad repite literalmente la del hero, que es el
- *     primer p.font-mono de la primera sección de main;
+ *   - #contacto lleva el h2, el correo como enlace mailto, el párrafo de
+ *     cuerpo, la disponibilidad y la fila de enlaces secundarios;
+ *   - la línea de estado lleva `data-status` y es la misma en el hero y aquí;
  *   - el cierre de un mini-caso es section[aria-labelledby=cierre|closing]; si
- *     el proyecto declara `pending`, ahí aparece un bloque con regla superior,
- *     la etiqueta en mono y el texto en body-small.
+ *     el proyecto declara `pending`, ahí aparece un bloque `data-pending`.
  */
 
 const CONTACT = "#contacto";
@@ -57,10 +53,10 @@ const home = { es: "/", en: "/en" } as const;
 const locales = ["es", "en"] as const;
 type Locale = (typeof locales)[number];
 
-/** Meta del hero: el primer p.font-mono de la primera sección de main. */
-const heroMeta = (page: Page) => page.locator("main section p.font-mono").first();
-/** Línea de disponibilidad: el segundo p.font-mono de Contacto (el primero es "04 · …"). */
-const availability = (page: Page) => page.locator(`${CONTACT} p.font-mono`).nth(1);
+const heroMeta = (page: Page) => page.locator("main section").first().locator("[data-status]");
+const contactMeta = (page: Page) => page.locator(`${CONTACT} [data-status]`);
+/** nbsp y espacio normal se ven igual: dónde parte la línea no es el texto. */
+const plain = (s: string) => s.replace(/\s+/g, " ").trim();
 const emailLink = (page: Page) => page.locator(`${CONTACT} a[href="mailto:${EMAIL}"]`);
 
 async function overflow(page: Page) {
@@ -90,13 +86,9 @@ test.describe("contacto", () => {
     // en vez de reutilizar hero.status, las dos dejan de coincidir.
     test(`la meta de contacto es idéntica a la del hero en ${locale}`, async ({ page }) => {
       await page.goto(home[locale]);
-      // innerText devuelve el texto ya transformado por `uppercase`, así que
-      // la comparación va en mayúsculas en los dos lados.
-      const hero = (await heroMeta(page).innerText()).trim();
-      expect(hero, "status del hero").toBe(STATUS[locale].toUpperCase());
-      const line = (await availability(page).innerText()).trim();
-      expect(line, "la línea de contacto contiene la meta del hero").toContain(hero);
-      expect(line, "la línea de contacto abre con el badge").toContain(BADGE[locale]);
+      const hero = plain(await heroMeta(page).innerText());
+      expect(hero, "status del hero").toBe(plain(STATUS[locale]));
+      expect(plain(await contactMeta(page).innerText()), "la de contacto").toBe(hero);
     });
 
     test(`los tres enlaces secundarios apuntan a su destino en ${locale}`, async ({ page }) => {
@@ -155,7 +147,7 @@ test.describe("contacto", () => {
     expect(b!.height, `alto del correo a 390: ${b!.height}`).toBeGreaterThanOrEqual(MIN_TARGET);
 
     const mobile = await link.evaluate((el) => getComputedStyle(el).fontSize);
-    expect(mobile, "tamaño del correo a 390").toBe("24px");
+    expect(mobile, "tamaño del correo a 390").toBe("30.03px");
 
     await page.setViewportSize({ width: 1280, height: 900 });
     const desktop = await link.evaluate((el) => ({
@@ -163,8 +155,8 @@ test.describe("contacto", () => {
       weight: getComputedStyle(el).fontWeight,
       family: getComputedStyle(el).fontFamily,
     }));
-    expect(desktop.size, "tamaño del correo a 1280").toBe("32px");
-    expect(desktop.weight, "peso del correo").toBe("600");
+    expect(desktop.size, "tamaño del correo a 1280").toBe("88px");
+    expect(desktop.weight, "peso del correo").toBe("700");
     expect(desktop.family, "familia del correo").toContain("Hanken");
   });
 });
@@ -206,19 +198,19 @@ test.describe("línea pendiente de los mini-casos", () => {
       await page.goto(path);
       const close = page.locator("section[aria-labelledby=cierre], section[aria-labelledby=closing]");
       const text = (await close.innerText()).replace(/\s+/g, " ");
-      expect(text, "etiqueta").toContain(expected.label.toUpperCase());
+      expect(text, "etiqueta").toContain(expected.label);
       expect(text, "texto pendiente").toContain(expected.text.replace(/\s+/g, " "));
     });
   }
 
   for (const path of ["/proyectos/studio-equilibrio", "/en/projects/studio-equilibrio"]) {
-    test(`${path} no muestra ni etiqueta ni regla`, async ({ page }) => {
+    test(`${path} no muestra ni etiqueta ni bloque`, async ({ page }) => {
       await page.goto(path);
       const close = page.locator("section[aria-labelledby=cierre], section[aria-labelledby=closing]");
       const text = await close.innerText();
-      expect(text, "sin etiqueta es").not.toContain("PENDIENTE");
-      expect(text, "sin etiqueta en").not.toContain("STILL PENDING");
-      await expect(close.locator("div.border-t"), "sin la regla del bloque").toHaveCount(0);
+      expect(text, "sin etiqueta es").not.toContain("Pendiente");
+      expect(text, "sin etiqueta en").not.toContain("Still pending");
+      await expect(close.locator("[data-pending]"), "sin el bloque").toHaveCount(0);
     });
   }
 });

@@ -1,30 +1,54 @@
 import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
 import { ActiveSection } from "@/components/ActiveSection";
-import { Brand } from "@/components/Brand";
+import { GradientFrame } from "@/components/GradientFrame";
 import { JsonLd } from "@/components/JsonLd";
-import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { ScreenshotFrame } from "@/components/ScreenshotFrame";
 import { SectionHeading } from "@/components/SectionHeading";
-import { SocialIcon } from "@/components/SocialIcon";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
 import { SchemaFigure } from "@/components/figures/SchemaFigure";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink, buttonLinkClass } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { MetricList, MetricWithContext } from "@/components/ui/MetricWithContext";
 import { TagList } from "@/components/ui/Tag";
+import { miniCase as cleoEn } from "@/content/cleo-spa.en";
+import { miniCase as cleoEs } from "@/content/cleo-spa.es";
+import type { MiniCase } from "@/content/mini-case";
+import { miniCase as ronatelloEn } from "@/content/ronatello.en";
+import { miniCase as ronatelloEs } from "@/content/ronatello.es";
 import {
   content,
   identity,
   sectionIds,
   type ExperienceItem,
   type Locale,
+  type Project,
 } from "@/content/site";
+import { miniCase as studioEn } from "@/content/studio-equilibrio.en";
+import { miniCase as studioEs } from "@/content/studio-equilibrio.es";
 import { Link } from "@/i18n/navigation";
-import { pageMetadata, personJsonLd } from "@/lib/seo";
+import { pageMetadata, homeJsonLd } from "@/lib/seo";
 
-const container = "mx-auto max-w-(--container-page) px-5 sm:px-9 xl:px-10";
-const sectionGap = "pt-24 sm:pt-32";
+/**
+ * La vitrina de cada proyecto es la primera captura de su mini-caso, que está a
+ * 1280 px: las de la ficha son de 768 y se verían borrosas a este tamaño. `x` e
+ * `y` saltan la barra lateral de la aplicación capturada.
+ */
+const showcases: Record<string, { cases: Record<Locale, MiniCase>; x?: number; y?: number }> = {
+  "cleo-spa": { cases: { es: cleoEs, en: cleoEn }, x: 318, y: 44 },
+  ronatello: { cases: { es: ronatelloEs, en: ronatelloEn } },
+  "studio-equilibrio": { cases: { es: studioEs, en: studioEn }, x: 216 },
+};
+
+// Los anchos de la columna de la foto en cada rango.
+const photoSizes = "(min-width: 1280px) 224px, (min-width: 768px) 180px, 104px";
+// Junto al componente y no en src/content: describe la imagen que pinta aquí.
+const photoAlt: Record<Locale, string> = {
+  es: "Retrato de George Puma",
+  en: "Portrait of George Puma",
+};
+
 /**
  * Nombre accesible de un enlace que repite etiqueta: tres cards dicen "Leer el
  * mini-caso →" y el CV aparece en el hero y en Contacto, así que se añade el
@@ -50,27 +74,87 @@ export async function generateMetadata({
 }
 
 /**
- * Cabecera de un puesto: meta, titular e impacto. La comparten el <summary>
- * de los expandibles y el <div> del compacto, por eso los textos van en
- * <span class="block">: el modelo de contenido de <summary> es phrasing más
- * un encabezado, y un <p> ahí no es marcado válido.
+ * Cabecera de un puesto: meta, titular e impacto. La comparten el <summary> de
+ * los expandibles y el <div> del compacto, por eso los textos van en <span>: el
+ * modelo de contenido de <summary> es phrasing más un encabezado, y un <p> ahí
+ * no es marcado válido.
  */
 function JobHeader({ job }: { job: ExperienceItem }) {
   return (
-    <div className="min-w-0">
-      <span className="relative block font-mono text-metadata uppercase text-muted md:before:absolute md:before:top-[0.55em] md:before:-left-[36px] md:before:size-[7px] md:before:rounded-full md:before:bg-text">
-        {/* nbsp solo antes de cada separador: el punto no abre línea, pero
-            la meta puede partir tras él. Con nbsp a ambos lados la cadena
-            entera era irrompible y a 360 desbordaba el viewport en Linux. */}
-        <span className="nowrap-token">{job.period}</span>&nbsp;· {job.type}&nbsp;· {job.location}
+    <span className="grid min-w-0 gap-x-8 gap-y-2 xl:grid-cols-[240px_1fr]">
+      <span data-meta className="block">
+        <span className="nowrap-token block font-mono text-metadata">{job.period}</span>
+        <span className="mt-1 block text-label text-muted">
+          {job.type}&nbsp;· {job.location}
+        </span>
       </span>
-      <h3 className="mt-step-8 text-h3 font-semibold">
-        {job.company} — {job.role}
-      </h3>
-      {/* La jerarquía va por peso y color, no por tamaño: a 390 el
-          20/17 anterior no se distinguía. */}
-      <span className="mt-step-16 block max-w-[66ch] text-body font-medium">{job.impact}</span>
-    </div>
+      <span className="block min-w-0">
+        <h3 className="font-display text-h5 font-semibold">
+          {job.company} — {job.role}
+        </h3>
+        {/* La jerarquía va por peso y color, no por tamaño. */}
+        <span className="mt-2 block max-w-[66ch] text-body font-medium">{job.impact}</span>
+      </span>
+    </span>
+  );
+}
+
+/** Fila de proyecto: texto y vitrina, que alternan de lado en escritorio. */
+function ProjectRow({ project: p, locale, flip }: { project: Project; locale: Locale; flip: boolean }) {
+  const showcase = showcases[p.slug];
+  const proof = p.proofs[0];
+  const link = {
+    "aria-label": linkName(p.link.label, p.name),
+    className: `${buttonLinkClass("tertiary")} mt-2`,
+  };
+  return (
+    <article
+      data-level={p.level}
+      className={`mt-20 grid items-center gap-x-16 gap-y-7 xl:mt-32 ${flip ? "xl:grid-cols-[7fr_5fr]" : "xl:grid-cols-[5fr_7fr]"}`}
+    >
+      {showcase ? (
+        <ScreenshotFrame
+          image={showcase.cases[locale].shots.frames[0]!.image}
+          slug={p.slug}
+          x={showcase.x}
+          y={showcase.y}
+          flip={flip}
+          className={`[--h:260px] [--k:0.62] md:[--h:440px] md:[--k:1] xl:[--h:424px] xl:[--k:0.85] ${flip ? "" : "xl:order-2"}`}
+        />
+      ) : proof ? (
+        // Sin captura: el dato ocupa la vitrina.
+        <div
+          className={`flex min-h-55 flex-col justify-end rounded-[20px] p-7 text-white md:rounded-3xl xl:min-h-80 xl:p-14 ${flip ? "" : "xl:order-2"}`}
+          style={{ background: `var(--panel-${p.slug})` }}
+        >
+          <div data-metric>
+            <p className="font-display text-[3rem] font-semibold leading-none tracking-[-0.035em] xl:text-[5rem]">
+              {proof.value}
+            </p>
+            <p className="mt-4 text-body font-medium">{proof.context}</p>
+          </div>
+        </div>
+      ) : null}
+      <div className="min-w-0">
+        <Badge>{p.badge}</Badge>
+        <h3 className="mt-4 font-display text-h3 font-semibold">{p.name}</h3>
+        <p className="mt-3 text-body-small text-muted">{p.meta}</p>
+        <p className="mt-4 max-w-[62ch] text-body">{p.summary}</p>
+        {showcase ? (
+          <MetricList items={p.proofs} className="mt-6 gap-x-6 gap-y-4 grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))]" />
+        ) : null}
+        <TagList items={p.stack} className="mt-6" />
+        {p.link.external ? (
+          <a href={p.link.href} rel="noopener" {...link}>
+            {p.link.label}
+          </a>
+        ) : (
+          <Link href={p.link.href} {...link}>
+            {p.link.label}
+          </Link>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -79,36 +163,37 @@ export default async function HomePage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
+  const { locale: raw } = await params;
+  const locale = raw as Locale;
   setRequestLocale(locale);
   const {
     ui,
     hero,
     anchorProject,
-    cleoSpa,
     gridProjects,
     schemaFigure,
     experience,
     stack,
     aiWorkflow,
-  } = content[locale as Locale];
+  } = content[locale];
 
-  // Cleo Spa queda fuera: es la destacada secundaria y se renderiza aparte.
-  const minorProjects = gridProjects
-    .filter((p) => p.slug !== "cleo-spa")
-    .map((p) => ({ ...p, capture: p.crop ?? p.image }));
+  // El titular son dos frases: la primera afirma y la segunda, en gradiente,
+  // promete la prueba. \s y no un espacio: el contenido lleva nbsp.
+  const [claim, promise] = hero.headline.split(/(?<=\.)\s+/);
+  // El contenido lleva nbsp a los dos lados del punto; con ambos la cadena es
+  // irrompible y no cabe junto a la foto en móvil. Basta con el de delante.
+  const status = hero.status.replaceAll("·\u00a0", "· ");
+  const expandable = experience.filter((job) => !job.group);
+  const grouped = experience.filter((job) => job.group);
 
   return (
     <>
-      <JsonLd data={personJsonLd(locale as Locale)} />
-      <header
-        className={`${container} flex flex-wrap items-center justify-between gap-y-step-16 pt-step-24 [@media(min-width:361px)]:gap-y-step-24 md:flex-nowrap`}
-      >
-        <Brand aria={ui.brandAria} />
+      <JsonLd data={homeJsonLd(locale)} />
+      <SiteHeader locale={locale} href="/">
         <nav
           aria-label={ui.sectionsAria}
           data-section-nav
-          className="order-3 flex w-full flex-wrap gap-x-step-16 [@media(min-width:361px)]:gap-x-step-24 md:order-none md:ml-auto md:w-auto md:pr-step-24"
+          className="order-3 flex w-full flex-wrap gap-x-4 min-[361px]:gap-x-5 md:order-none md:ml-auto md:w-auto md:gap-x-6 xl:gap-x-8"
         >
           {(
             [
@@ -129,483 +214,348 @@ export default async function HomePage({
             </a>
           ))}
         </nav>
-        <LocaleSwitcher locale={locale as Locale} href="/" aria={ui.langAria} />
         <ActiveSection />
-      </header>
+      </SiteHeader>
 
       <main id="contenido">
-        {/* A ancho completo del contenedor: la regla y la fila de pruebas
-            alinean con las secciones de abajo; solo H1 y lead llevan límite
-            de lectura. */}
-        <section className={`${container} pt-16 sm:pt-24`}>
-          <div>
-            <p className="font-mono text-metadata uppercase text-muted">{hero.status}</p>
-            <Badge variant="accent" className="mt-step-16">
-              {ui.availability}
-            </Badge>
-            <h1 className="mt-step-32 max-w-[680px] font-display text-h1 font-semibold">
-              {hero.headline}
+        {/* Sube por debajo de la cabecera para que la aurora empiece en el
+            borde de la ventana. */}
+        <section className="-mt-28 bg-(image:--aurora) bg-size-[100%_100%] pb-10 pt-49 md:-mt-20 md:pt-52 xl:pb-14 xl:pt-64">
+          <div className="page">
+            <h1 className="font-display text-h1 font-bold">
+              {claim}{" "}
+              <span className="block w-fit text-gradient">{promise}</span>
             </h1>
-            <p className="mt-step-32 max-w-[66ch] text-lead">{hero.lead}</p>
-            <hr className="mt-step-48 border-rule" />
-            <ul
-              aria-label={ui.evidenceAria}
-              className="mt-step-32 grid grid-safe gap-x-step-24 gap-y-step-32 md:grid-cols-3"
-            >
-              {hero.evidence.map((e) => (
-                <li key={e.value} className="min-w-0">
-                  <MetricWithContext value={e.value} context={e.source} size="hero" />
-                </li>
-              ))}
-            </ul>
-            <nav
-              aria-label={ui.linksAria}
-              className="mt-step-48 flex flex-col gap-step-16 md:flex-row md:flex-wrap md:items-center"
-            >
-              <ButtonLink href={`#${sectionIds.work}`} className="w-full md:w-auto">
-                {hero.ctas.work}
-              </ButtonLink>
-              <ButtonLink
-                variant="secondary"
-                href={hero.ctas.cvUrl}
-                download
-                className="w-full md:w-auto"
-              >
-                {hero.ctas.cv}
-              </ButtonLink>
-              <ul className="mt-step-16 flex gap-step-16 md:mt-0 md:ml-auto">
-                {identity.social.map((s) => (
-                  <li key={s.name}>
-                    <a
-                      href={s.href}
-                      rel="noopener"
-                      className="inline-flex h-11 w-11 items-center justify-center motion-link hover:text-primary"
-                    >
-                      <SocialIcon name={s.name} />
-                      <span className="sr-only">{s.name}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+            {/* Orden del DOM igual al de lectura en móvil; en escritorio la
+                foto ocupa la primera columna y la disponibilidad la última. */}
+            <div className="mt-8 grid grid-cols-[104px_1fr] items-end gap-x-4 gap-y-6 md:grid-cols-[180px_1fr] md:gap-x-8 xl:mt-14 xl:grid-cols-[224px_1fr_280px] xl:gap-x-12 xl:gap-y-7">
+              <picture className="xl:row-span-2">
+                <source
+                  srcSet="/george-puma-320.avif 320w, /george-puma.avif 640w"
+                  sizes={photoSizes}
+                  type="image/avif"
+                />
+                <img
+                  src="/george-puma.webp"
+                  srcSet="/george-puma-320.webp 320w, /george-puma.webp 640w"
+                  sizes={photoSizes}
+                  alt={photoAlt[locale]}
+                  width={640}
+                  height={800}
+                  decoding="async"
+                  className="aspect-4/5 h-auto w-full rounded-xl object-cover xl:rounded-2xl"
+                />
+              </picture>
+              <div className="self-center text-body-small xl:order-1 xl:self-end">
+                <p className="font-semibold">{ui.availability}</p>
+                <p data-status className="mt-1 text-muted">
+                  {status}
+                </p>
+              </div>
+              <p className="col-span-2 max-w-[62ch] text-lead xl:col-span-1">{hero.lead}</p>
+              <nav aria-label={ui.linksAria} className="contents">
+                <div className="col-span-2 flex flex-wrap items-center gap-x-7 gap-y-2 xl:order-2 xl:col-span-1">
+                  <ButtonLink href={`#${sectionIds.work}`}>{hero.ctas.work}</ButtonLink>
+                  <ButtonLink variant="tertiary" href={hero.ctas.cvUrl} download>
+                    {hero.ctas.cv}
+                  </ButtonLink>
+                </div>
+                <ul className="col-span-2 flex gap-5 xl:order-3 xl:col-span-1">
+                  {identity.social.map((s) => (
+                    <li key={s.name}>
+                      <ButtonLink variant="tertiary" href={s.href} rel="noopener" className="min-w-11">
+                        {s.name}
+                      </ButtonLink>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </div>
           </div>
         </section>
 
+        <div className="page mt-2 xl:mt-6">
+          <ul
+            aria-label={ui.evidenceAria}
+            className="grid divide-y divide-rule border-y border-rule md:grid-cols-3 md:divide-x md:divide-y-0"
+          >
+            {hero.evidence.map((e) => (
+              <li key={e.value} className="min-w-0 py-5 md:px-6 md:py-8 md:first:pl-0 md:last:pr-0 xl:px-8">
+                <MetricWithContext value={e.value} context={e.source} size="hero" />
+              </li>
+            ))}
+          </ul>
+        </div>
+
         <section
           aria-labelledby={`${sectionIds.work}-h`}
-          className={`${container} ${sectionGap} scroll-mt-6`}
+          className="page scroll-mt-6 pt-20 xl:pt-32"
           id={sectionIds.work}
         >
-          <SectionHeading id={`${sectionIds.work}-h`} label={ui.headings.work} index="01" />
+          <SectionHeading id={`${sectionIds.work}-h`} label={ui.headings.work} />
 
-          <Card
-            as="article"
-            data-level="destacado"
-            className="mt-step-32 grid grid-safe gap-x-step-48 gap-y-step-32 xl:grid-cols-[7fr_5fr]"
-          >
-            <div className="min-w-0 pt-step-16">
-              <p className="font-mono text-metadata uppercase text-muted">{anchorProject.meta}</p>
-              <h3 className="mt-step-8 text-h3-featured font-semibold">{anchorProject.name}</h3>
-              <p className="mt-step-16 max-w-[62ch] text-body">{anchorProject.summary}</p>
-              {anchorProject.decision ? (
-                <p className="mt-step-16 max-w-[62ch] text-body">{anchorProject.decision}</p>
-              ) : null}
-              <hr className="mt-step-32 border-rule" />
-              <MetricList layout="row" items={anchorProject.proofs} className="mt-step-24" />
-              <TagList items={anchorProject.stack} className="mt-step-24" />
-              {!anchorProject.link.external && (
-                <Link
-                  href={anchorProject.link.href}
-                  aria-label={linkName(anchorProject.link.label, anchorProject.name)}
-                  className={`${buttonLinkClass("tertiary")} mt-step-24`}
-                >
-                  {anchorProject.link.label}
-                </Link>
-              )}
+          <GradientFrame as="article" data-level={anchorProject.level}>
+            <div className="grid items-center gap-x-14 gap-y-8 lg:grid-cols-[5fr_6fr]">
+              <div className="min-w-0">
+                <h3 className="font-display text-h2 font-semibold">{anchorProject.name}</h3>
+                <p className="mt-5 text-body-small text-muted">{anchorProject.meta}</p>
+                <p className="mt-5 max-w-[62ch] text-lead">{anchorProject.summary}</p>
+                {anchorProject.decision ? (
+                  <p className="mt-5 max-w-[62ch] text-caption text-muted">{anchorProject.decision}</p>
+                ) : null}
+                {!anchorProject.link.external && (
+                  <Link
+                    href={anchorProject.link.href}
+                    aria-label={linkName(anchorProject.link.label, anchorProject.name)}
+                    className={`${buttonLinkClass("tertiary")} mt-4`}
+                  >
+                    {anchorProject.link.label}
+                  </Link>
+                )}
+              </div>
+              <SchemaFigure id="schema-home" {...schemaFigure} />
             </div>
-            <SchemaFigure id="schema-home" vertical className="pt-step-16" {...schemaFigure} />
-          </Card>
+            <MetricList
+              items={anchorProject.proofs}
+              size="featured"
+              className="mt-8 gap-x-8 gap-y-5 border-t border-rule pt-6 md:grid-cols-3 xl:mt-10 xl:pt-8"
+            />
+            <TagList items={anchorProject.stack} className="mt-6" />
+          </GradientFrame>
 
-          <Card
-            as="article"
-            data-level="destacado-secundario"
-            className="mt-step-32 grid grid-safe gap-x-step-48 gap-y-step-24 xl:grid-cols-2"
-          >
-            <div className="min-w-0">
-              <Badge variant="outline">{cleoSpa.badge}</Badge>
-              <h3 className="mt-step-16 text-h3 font-semibold">{cleoSpa.name}</h3>
-              <p className="mt-step-8 font-mono text-metadata uppercase text-muted">{cleoSpa.meta}</p>
-              <p className="mt-step-16 max-w-[62ch] text-body-small">{cleoSpa.summary}</p>
-              <MetricList layout="row" items={cleoSpa.proofs} className="mt-step-24" />
-              <TagList items={cleoSpa.stack} className="mt-step-24" />
-              {!cleoSpa.link.external && (
-                <Link
-                  href={cleoSpa.link.href}
-                  aria-label={linkName(cleoSpa.link.label, cleoSpa.name)}
-                  className={`${buttonLinkClass("tertiary")} mt-step-24`}
-                >
-                  {cleoSpa.link.label}
-                </Link>
-              )}
+          {gridProjects.map((p, i) => (
+            <ProjectRow key={p.slug} project={p} locale={locale} flip={i % 2 === 1} />
+          ))}
+        </section>
+
+        <section
+          aria-labelledby={`${sectionIds.method}-h`}
+          className="page scroll-mt-6 pt-24 xl:pt-40"
+          id={sectionIds.method}
+        >
+          <SectionHeading
+            id={`${sectionIds.method}-h`}
+            label={ui.headings.method}
+            lead={aiWorkflow.lead}
+          />
+
+          {/* En HTML y no con PipelineFigure: aquí el texto es texto. */}
+          <figure className="mt-8 xl:mt-14">
+            <ol
+              aria-label={ui.pipelineKicker}
+              className="overflow-hidden rounded-[20px] lg:grid lg:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.6fr)] lg:rounded-3xl"
+            >
+              {aiWorkflow.pipeline.map((step, i) => {
+                const last = i === aiWorkflow.pipeline.length - 1;
+                return (
+                  <li
+                    key={step}
+                    className={`flex items-center justify-between px-5 lg:h-36 lg:flex-col-reverse lg:items-start lg:p-4 xl:p-5 ${last ? "min-h-20 text-on-gradient" : "min-h-13 text-white"}`}
+                    style={{ background: last ? "var(--gradient-fill)" : `var(--step-${i + 1})` }}
+                  >
+                    <span
+                      className={`font-display font-semibold leading-[1.15] ${last ? "text-[1.75rem]" : "text-[1.25rem] lg:text-body xl:text-[1.25rem]"}`}
+                    >
+                      {step}
+                    </span>
+                    {/* La lista ordenada ya anuncia la posición. */}
+                    <span aria-hidden="true" className="font-mono text-code">
+                      {i + 1}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <figcaption className="mt-5 text-caption text-muted">{aiWorkflow.pipelineNote}</figcaption>
+          </figure>
+
+          <div className="mt-12 grid gap-x-16 gap-y-8 lg:grid-cols-2 xl:mt-14">
+            <blockquote>
+              <p className="text-balance text-gradient font-display text-quote font-semibold">
+                {aiWorkflow.honestyQuote}
+              </p>
+            </blockquote>
+            <div className="max-w-[66ch] space-y-4 text-body">
+              <p className="text-body-small text-muted">{aiWorkflow.kicker}</p>
+              <p>
+                <strong className="font-semibold">{aiWorkflow.intro.lead}</strong>{" "}
+                {aiWorkflow.intro.rest}
+              </p>
+              <p>{aiWorkflow.highlight}</p>
+              <p>{aiWorkflow.honestyIntro}</p>
             </div>
-            {cleoSpa.image ? (
-              <ScreenshotFrame
-                image={cleoSpa.image}
-                sizes="(min-width: 1280px) 536px, (min-width: 640px) calc(100vw - 72px), calc(100vw - 40px)"
-              />
-            ) : null}
-          </Card>
+          </div>
 
-          <ul className="mt-step-32 grid grid-safe grid-cols-1 gap-step-24 sm:grid-cols-2 xl:grid-cols-3">
-            {minorProjects.map((p) => (
-              <li key={p.slug} className="min-w-0">
-                <Card
-                  as="article"
-                  data-level="menor"
-                  variant={p.capture ? "surface" : "rule"}
-                  interactive
-                  className="h-full"
-                >
-                  {p.capture ? (
-                    <ScreenshotFrame
-                      image={p.capture}
-                      sizes="(min-width: 1280px) 324px, (min-width: 640px) calc(50vw - 82px), calc(100vw - 74px)"
-                    />
-                  ) : null}
-                  <div className={p.capture ? "mt-step-16" : ""}>
-                    <Badge variant="outline">{p.badge}</Badge>
-                    <h3 className="mt-step-16 text-h3 font-semibold">{p.name}</h3>
-                    <p className="mt-step-8 font-mono text-metadata uppercase text-muted">{p.meta}</p>
-                    <p className="mt-step-16 text-body-small">{p.summary}</p>
-                    {p.proofs[0] ? (
-                      <MetricWithContext
-                        value={p.proofs[0].value}
-                        context={p.proofs[0].context}
-                        size="row"
-                        className="mt-step-24"
-                      />
-                    ) : null}
-                    <TagList items={p.stack} className="mt-step-24" />
-                    {p.link.external ? (
-                      <a
-                        href={p.link.href}
-                        rel="noopener"
-                        aria-label={linkName(p.link.label, p.name)}
-                        className={`${buttonLinkClass("tertiary")} mt-step-24`}
-                      >
-                        {p.link.label}
-                      </a>
-                    ) : (
-                      <Link
-                        href={p.link.href}
-                        aria-label={linkName(p.link.label, p.name)}
-                        className={`${buttonLinkClass("tertiary")} mt-step-24`}
-                      >
-                        {p.link.label}
-                      </Link>
-                    )}
-                  </div>
-                </Card>
+          <p className="mt-10 text-body-small text-muted xl:mt-16">{aiWorkflow.quality.kicker}</p>
+          <ul className="mt-4 grid gap-x-8 md:grid-cols-2 xl:grid-cols-4">
+            {aiWorkflow.quality.items.map((item) => (
+              <li key={item} className="border-t border-rule py-4 text-caption">
+                {item}
               </li>
             ))}
           </ul>
         </section>
 
         <section
-          aria-labelledby={`${sectionIds.method}-h`}
-          className={`${container} ${sectionGap} scroll-mt-6`}
-          id={sectionIds.method}
-        >
-          <SectionHeading
-            id={`${sectionIds.method}-h`}
-            label={ui.headings.method}
-            kicker={ui.nav.method}
-            index="02"
-            lead={aiWorkflow.lead}
-          />
-
-          <div className="grid grid-safe gap-x-step-48 gap-y-step-24 border-t border-rule pt-step-48 lg:grid-cols-[288px_1fr]">
-            <p className="font-mono text-metadata uppercase text-muted">{aiWorkflow.kicker}</p>
-            <div className="min-w-0">
-              <div className="max-w-[66ch] space-y-step-24 text-body">
-                <p>
-                  <strong className="font-medium">{aiWorkflow.intro.lead}</strong>{" "}
-                  {aiWorkflow.intro.rest}
-                </p>
-                <p>{aiWorkflow.highlight}</p>
-                <p>{aiWorkflow.honestyIntro}</p>
-              </div>
-
-              <blockquote className="mt-step-32 max-w-[60ch] border-l border-text pl-step-32">
-                <p className="text-h3-featured font-normal">{aiWorkflow.honestyQuote}</p>
-              </blockquote>
-
-              {/* En HTML y no con PipelineFigure: aquí el texto es texto. */}
-              <figure className="mt-step-48">
-                <ol aria-label={ui.pipelineKicker} className="flex flex-col md:flex-row md:items-stretch">
-                  {aiWorkflow.pipeline.map((step, i) => {
-                    const last = i === aiWorkflow.pipeline.length - 1;
-                    return (
-                      <li key={step} className="flex min-w-0 flex-col md:flex-auto md:flex-row">
-                        {i > 0 && (
-                          <span aria-hidden="true" className="flex flex-none items-center justify-center self-center md:w-step-16">
-                            <svg
-                              width="24"
-                              height="24"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              className="rotate-90 md:rotate-0"
-                            >
-                              <path d="M0 12h23M18 7l5 5-5 5" />
-                            </svg>
-                          </span>
-                        )}
-                        <span
-                          className={`flex min-w-0 items-center px-step-12 py-step-12 font-mono text-metadata uppercase md:flex-auto md:justify-center md:text-center ${last
-                              ? "border-[1.25px] border-primary bg-accent-muted text-primary"
-                              : "border-[1.25px] border-text bg-surface"
-                            }`}
-                        >
-                          {step}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-                <figcaption className="mt-step-16 text-caption text-muted">{aiWorkflow.pipelineNote}</figcaption>
-              </figure>
-            </div>
-          </div>
-
-          <div className="mt-step-48 grid grid-safe gap-x-step-48 gap-y-step-24 border-t border-rule pt-step-48 lg:grid-cols-[288px_1fr]">
-            <p className="font-mono text-metadata uppercase text-muted">{aiWorkflow.quality.kicker}</p>
-            <ol className="min-w-0 space-y-step-16">
-              {aiWorkflow.quality.items.map((item, i) => (
-                <li key={item} className="grid grid-cols-[48px_1fr] gap-x-step-8 text-body">
-                  <span aria-hidden="true" className="font-mono text-numeral-list font-medium leading-[1.65] text-primary">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span className="max-w-[66ch]">{item}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section
           aria-labelledby={`${sectionIds.experience}-h`}
-          className={`${container} ${sectionGap} scroll-mt-6`}
+          className="page scroll-mt-6 pb-20 pt-24 xl:pb-32 xl:pt-40"
           id={sectionIds.experience}
         >
           <SectionHeading
             id={`${sectionIds.experience}-h`}
             label={ui.headings.experience}
-            kicker={ui.headings.experienceKicker}
-            index="03"
+            aside={ui.headings.experienceKicker}
           />
 
           {/* Accordion nativo: <details> por puesto, sin JS ni estado. El
               primero abre por defecto y abrir uno no cierra los demás, que es
               el comportamiento por defecto de <details> sin atributo name. */}
-          <div className="grid grid-safe gap-x-step-48 gap-y-step-48 xl:grid-cols-[8fr_4fr]">
-            <div className="min-w-0">
-            <ol className="min-w-0 md:border-l md:border-text">
-              {experience.filter((job) => !job.group).map((job, i) => (
-                <li
-                  key={job.company}
-                  className="border-t border-rule md:ml-step-32 md:first:border-t-0"
-                >
-                  {job.compact ? (
-                    <div className="py-step-24">
+          <ol>
+            {expandable.map((job, i) => (
+              <li key={job.company} className="border-t border-rule">
+                {job.compact ? (
+                  <div className="py-6">
+                    <JobHeader job={job} />
+                  </div>
+                ) : (
+                  <details className="group" open={i === 0}>
+                    {/* list-none más el pseudo-elemento de WebKit: el
+                        triángulo nativo se retira en los dos motores. */}
+                    <summary className="grid cursor-pointer list-none grid-cols-[1fr_24px] items-start gap-x-4 py-6 xl:gap-x-8 [&::-webkit-details-marker]:hidden">
                       <JobHeader job={job} />
-                    </div>
-                  ) : (
-                    <details className="group" open={i === 0}>
-                      {/* list-none más el pseudo-elemento de WebKit: el
-                          triángulo nativo se retira en los dos motores. La
-                          retícula deja el indicador a la derecha y el resto
-                          de la cabecera en la primera columna. */}
-                      <summary className="grid cursor-pointer list-none grid-cols-[1fr_auto] items-start gap-x-step-16 py-step-24 [&::-webkit-details-marker]:hidden">
-                        <JobHeader job={job} />
-                        <span
-                          aria-hidden="true"
-                          className="font-mono text-h3 leading-[1.2] text-muted"
+                      <span
+                        aria-hidden="true"
+                        className="text-right font-display text-h5 leading-none text-primary"
+                      >
+                        <span className="group-open:hidden">+</span>
+                        <span className="hidden group-open:inline">−</span>
+                      </span>
+                    </summary>
+                    <dl className="motion-accordion pb-6 xl:pl-68">
+                      {[
+                        { label: ui.experience.context, body: <p className="max-w-[72ch]">{job.context}</p> },
+                        {
+                          label: ui.experience.scope,
+                          body: (
+                            <ol className="space-y-2">
+                              {(job.scope ?? []).map((item) => (
+                                <li key={item} className="max-w-[72ch]">
+                                  {item}
+                                </li>
+                              ))}
+                            </ol>
+                          ),
+                        },
+                        {
+                          label: ui.experience.result,
+                          body: (
+                            <>
+                              <p className="max-w-[72ch]">{job.result}</p>
+                              {job.resultLink ? (
+                                <Link href={job.resultLink.href} className={buttonLinkClass("tertiary")}>
+                                  {job.resultLink.label}
+                                </Link>
+                              ) : null}
+                            </>
+                          ),
+                        },
+                        { label: ui.experience.tech, body: <TagList items={job.tech ?? []} /> },
+                      ].map(({ label, body }) => (
+                        <div
+                          key={label}
+                          className="grid gap-x-6 gap-y-1 border-t border-rule py-4 text-body-small md:grid-cols-[112px_1fr]"
                         >
-                          <span className="group-open:hidden">+</span>
-                          <span className="hidden group-open:inline">−</span>
-                        </span>
-                      </summary>
-                      <dl className="motion-accordion pb-step-32">
-                        {[
-                          { label: ui.experience.context, body: <p className="max-w-[66ch] text-body-small">{job.context}</p> },
-                          {
-                            label: ui.experience.scope,
-                            body: (
-                              <ol className="grid gap-y-step-8">
-                                {(job.scope ?? []).map((item, n) => (
-                                  <li key={item} className="grid grid-cols-[32px_1fr] gap-x-step-8 text-body-small">
-                                    <span
-                                      aria-hidden="true"
-                                      className="font-mono text-numeral-list font-medium leading-[1.6] text-primary"
-                                    >
-                                      {String(n + 1).padStart(2, "0")}
-                                    </span>
-                                    <span className="max-w-[66ch]">{item}</span>
-                                  </li>
-                                ))}
-                              </ol>
-                            ),
-                          },
-                          {
-                            label: ui.experience.result,
-                            body: (
-                              <>
-                                <p className="max-w-[66ch] text-body-small">{job.result}</p>
-                                {job.resultLink ? (
-                                  <Link
-                                    href={job.resultLink.href}
-                                    className={`${buttonLinkClass("tertiary")} mt-step-8`}
-                                  >
-                                    {job.resultLink.label}
-                                  </Link>
-                                ) : null}
-                              </>
-                            ),
-                          },
-                          { label: ui.experience.tech, body: <TagList items={job.tech ?? []} /> },
-                        ].map(({ label, body }) => (
-                          <div
-                            key={label}
-                            className="grid gap-y-step-8 border-t border-rule py-step-16 lg:grid-cols-[3fr_9fr] lg:gap-x-step-24"
-                          >
-                            <dt className="font-mono text-metadata uppercase text-muted">{label}</dt>
-                            <dd className="min-w-0">{body}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
-                  )}
-                </li>
-              ))}
-            </ol>
+                          <dt className="text-muted">{label}</dt>
+                          <dd className="min-w-0">{body}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                )}
+              </li>
+            ))}
+          </ol>
 
-            {/* La etiqueta de grupo divide la trayectoria: no pertenece al
-                puesto que le sigue, así que va fuera de la lista y el grupo
-                abre su propia lista. */}
-            {experience
-              .filter((job) => job.group)
-              .map((job) => (
-                <div key={job.company}>
-                  <p className="border-t border-rule pt-step-32 font-mono text-metadata uppercase text-muted md:ml-step-32">
-                    {job.group}
-                  </p>
-                  <ol className="min-w-0 md:border-l md:border-text">
-                    <li className="md:ml-step-32">
-                      <div className="py-step-24">
-                        <JobHeader job={job} />
-                      </div>
-                    </li>
-                  </ol>
+          {/* La etiqueta de grupo divide la trayectoria: no pertenece al
+              puesto que le sigue, así que va fuera de la lista y el grupo
+              abre su propia lista. */}
+          {grouped.map((job) => (
+            <div key={job.company} className="border-t border-rule pt-6">
+              <p className="text-body-small text-muted">{job.group}</p>
+              <ol>
+                <li>
+                  <div className="py-6 xl:pr-14">
+                    <JobHeader job={job} />
+                  </div>
+                </li>
+              </ol>
+            </div>
+          ))}
+
+          <div id={sectionIds.stack} className="scroll-mt-6 pt-10 xl:pt-16">
+            <h3 className="font-display text-h4 font-semibold">{ui.headings.stack}</h3>
+            <dl className="mt-6 grid gap-3 md:grid-cols-3 xl:gap-6">
+              {[stack.primary, stack.solid, stack.growing].map((group) => (
+                <div key={group.label} className="rounded-2xl bg-surface p-6">
+                  <dt className="text-caption font-semibold">{group.label}</dt>
+                  <dd className="mt-2 text-body-small text-muted">{group.items.join(", ")}</dd>
                 </div>
               ))}
-            </div>
-
-            <div id={sectionIds.stack} className="min-w-0 self-start border-t border-rule pt-10 scroll-mt-6">
-              <h3 className="font-mono text-metadata uppercase text-muted">{ui.headings.stack}</h3>
-              <dl className="mt-step-24 space-y-step-24">
-                {[stack.primary, stack.solid, stack.growing].map((group) => (
-                  <div key={group.label}>
-                    <dt className="font-mono text-metadata uppercase text-muted">{group.label}</dt>
-                    <dd className="mt-step-8 font-mono text-body-small">{group.items.join(" · ")}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+            </dl>
           </div>
         </section>
 
         <section
           aria-labelledby={`${sectionIds.contact}-h`}
-          className={`${container} ${sectionGap} scroll-mt-6 pb-20 sm:pb-24`}
+          className="on-gradient py-16 xl:py-24"
           id={sectionIds.contact}
         >
-          <SectionHeading id={`${sectionIds.contact}-h`} label={ui.headings.contact} index="04" />
-          <p className="max-w-[66ch] text-body">{ui.contact.body}</p>
-          {/* La meta sale de hero.status: un solo origen para el mismo dato.
-              Apilada por debajo de 431, donde el separador sobra. */}
-          <p className="mt-step-24 flex flex-col items-start gap-step-8 font-mono text-metadata uppercase text-muted [@media(min-width:431px)]:flex-row [@media(min-width:431px)]:flex-wrap [@media(min-width:431px)]:items-center">
-            <Badge variant="accent">{ui.availability}</Badge>
-            <span aria-hidden="true" className="hidden [@media(min-width:431px)]:inline">
-              ·
-            </span>
-            <span>{hero.status}</span>
-          </p>
-          {/* 24 px en móvil es del contrato de este cambio y queda fuera de la
-              escala: el h2 baja a 28 por debajo de 768. */}
-          <a
-            href={`mailto:${identity.email}`}
-            className="mt-step-24 inline-flex min-h-11 items-center break-all font-display text-[1.5rem] font-semibold leading-[1.2] tracking-[-0.015em] underline decoration-rule decoration-2 underline-offset-8 motion-link hover:text-primary hover:decoration-primary md:text-h2"
-          >
-            {identity.email}
-          </a>
-          {/* nav etiquetado, como los enlaces del hero: son un conjunto, no prosa. */}
-          <nav
-            aria-label={ui.contact.linksAria}
-            className="mt-step-24 flex flex-wrap items-center gap-x-step-8"
-          >
-            <ButtonLink variant="tertiary" href={identity.linkedin} rel="noopener">
-              {ui.contact.linkedin}
-            </ButtonLink>
-            <span aria-hidden="true" className="text-metadata text-muted">
-              ·
-            </span>
-            <ButtonLink variant="tertiary" href={identity.github} rel="noopener">
-              {ui.contact.github}
-            </ButtonLink>
-            <span aria-hidden="true" className="text-metadata text-muted">
-              ·
-            </span>
-            {/* El hero enlaza al mismo PDF: sin esto, dos enlaces distintos
-                comparten nombre accesible. Mismo helper que las cards. */}
-            <ButtonLink
-              variant="tertiary"
-              href={hero.ctas.cvUrl}
-              aria-label={linkName(hero.ctas.cv, ui.headings.contact)}
-              download
+          <div className="page">
+            <h2 id={`${sectionIds.contact}-h`} className="font-display text-quote font-semibold">
+              {ui.headings.contact}
+            </h2>
+            {/* El correo es la pieza de la sección: ocupa el ancho disponible,
+                y por eso es el único tamaño que depende de la ventana. */}
+            <a
+              href={`mailto:${identity.email}`}
+              className="mt-6 inline-flex min-h-11 items-center font-display text-[clamp(1.375rem,7.7vw,5.5rem)] font-bold leading-[1.1] tracking-[-0.035em] underline decoration-2 underline-offset-[0.14em] motion-link hover:decoration-4 md:decoration-4 md:hover:decoration-6"
             >
-              {hero.ctas.cv}
-            </ButtonLink>
-          </nav>
+              {identity.email}
+            </a>
+            <div className="mt-8 grid gap-x-16 gap-y-8 lg:grid-cols-[7fr_4fr] xl:mt-10">
+              <p className="max-w-[66ch] text-body font-medium">{ui.contact.body}</p>
+              <div className="text-body-small">
+                <p className="font-semibold">{ui.availability}</p>
+                {/* Sale de hero.status: un solo origen para el mismo dato. */}
+                <p data-status className="mt-1">
+                  {status}
+                </p>
+                {/* nav etiquetado, como los enlaces del hero: son un conjunto, no prosa. */}
+                <nav aria-label={ui.contact.linksAria} className="mt-2 flex flex-wrap gap-x-6">
+                  <ButtonLink variant="tertiary" href={identity.linkedin} rel="noopener">
+                    {ui.contact.linkedin}
+                  </ButtonLink>
+                  <ButtonLink variant="tertiary" href={identity.github} rel="noopener">
+                    {ui.contact.github}
+                  </ButtonLink>
+                  {/* El hero enlaza al mismo PDF: sin esto, dos enlaces
+                      distintos comparten nombre accesible. */}
+                  <ButtonLink
+                    variant="tertiary"
+                    href={hero.ctas.cvUrl}
+                    aria-label={linkName(hero.ctas.cv, ui.headings.contact)}
+                    download
+                  >
+                    {hero.ctas.cv}
+                  </ButtonLink>
+                </nav>
+              </div>
+            </div>
+          </div>
         </section>
       </main>
 
-      <footer
-        className={`${container} flex flex-col gap-step-8 border-t border-rule pb-step-64 pt-step-24 font-mono text-metadata text-muted sm:flex-row sm:justify-between`}
-      >
-        <p>
-          © {new Date().getFullYear()} {identity.fullName}
-        </p>
-        <p>
-          {/* min-h-11 con margen negativo: área táctil de 44 sin que el
-              footer crezca. */}
-          <a
-            href={identity.repo}
-            rel="noopener"
-            className="-my-3.5 inline-flex min-h-11 items-center motion-link hover:text-primary"
-          >
-            {ui.footer.source}
-          </a>{" "}
-          ·{" "}
-          <a
-            href={identity.ci}
-            rel="noopener"
-            className="-my-3.5 inline-flex min-h-11 items-center motion-link hover:text-primary"
-          >
-            {ui.footer.ci}
-          </a>
-        </p>
-      </footer>
+      <SiteFooter locale={locale} />
     </>
   );
 }

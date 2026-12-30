@@ -91,29 +91,66 @@ export function pageMetadata(meta: PageMeta & { ownTitle?: boolean }): Metadata 
   };
 }
 
-/** @id estable al que apuntan los TechArticle. */
+/** @id estables: la misma entidad en todas las páginas y en los dos idiomas. */
 const personId = `${siteUrl}/#person`;
+const websiteId = `${siteUrl}/#website`;
 
-export function personJsonLd(locale: Locale) {
+/**
+ * Lo mínimo para identificar al autor sin salir de la página: un `@id` suelto
+ * obliga a leer también la home para saber su nombre.
+ */
+const personRef = {
+  "@type": "Person",
+  "@id": personId,
+  name: identity.name,
+  // La canónica en ambos idiomas: un mismo @id no puede tener dos URLs.
+  url: absoluteUrl(routing.defaultLocale, "/"),
+};
+
+/** Grafo de la home: el sitio, la página de perfil y la persona. */
+export function homeJsonLd(locale: Locale) {
+  const { ui, stack } = content[locale];
+  const url = absoluteUrl(locale, "/");
   return {
     "@context": "https://schema.org",
-    "@type": "Person",
-    "@id": personId,
-    name: identity.name,
-    alternateName: identity.fullName,
-    jobTitle: identity.title,
-    url: absoluteUrl(locale, "/"),
-    email: `mailto:${identity.email}`,
-    sameAs: [identity.github, identity.linkedin],
-    homeLocation: {
-      "@type": "Place",
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: identity.location.locality,
-        addressCountry: identity.location.country,
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": websiteId,
+        url: personRef.url,
+        name: identity.name,
+        alternateName: identity.siteName,
+        inLanguage: routing.locales,
+        publisher: { "@id": personId },
       },
-    },
-    inLanguage: locale,
+      {
+        "@type": "ProfilePage",
+        "@id": `${url}#profilepage`,
+        url,
+        name: ui.meta.title,
+        inLanguage: locale,
+        isPartOf: { "@id": websiteId },
+        mainEntity: { "@id": personId },
+      },
+      {
+        ...personRef,
+        alternateName: identity.fullName,
+        jobTitle: identity.title,
+        description: ui.meta.description,
+        email: `mailto:${identity.email}`,
+        sameAs: [identity.github, identity.linkedin],
+        knowsAbout: stack.primary.items,
+        homeLocation: {
+          "@type": "Place",
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: identity.location.locality,
+            addressCountry: identity.location.country,
+          },
+        },
+        // Sin `image`: el sitio no publica una foto que declarar.
+      },
+    ],
   };
 }
 
@@ -126,9 +163,10 @@ export function techArticleJsonLd({ locale, href, title, description }: PageMeta
     url: absoluteUrl(locale, href),
     inLanguage: locale,
     image: ogImageUrl(locale, href),
+    isPartOf: { "@id": websiteId },
     // La Person completa se declara una sola vez, en la home.
-    author: { "@id": personId },
-    publisher: { "@id": personId },
+    author: personRef,
+    publisher: personRef,
     // Sin datePublished: no hay fecha de publicación real que declarar.
   };
 }

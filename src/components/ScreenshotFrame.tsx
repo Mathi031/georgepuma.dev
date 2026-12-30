@@ -1,50 +1,67 @@
+import type { CSSProperties } from "react";
 import type { ProjectImage } from "@/content/site";
 
 type ScreenshotFrameProps = {
   image: ProjectImage;
+  /** Proyecto dueño de la captura: decide el gradiente del panel. */
+  slug: string;
   caption?: string;
+  /** Origen del encuadre dentro de la captura, en píxeles de la imagen. */
+  x?: number;
+  y?: number;
+  /** La captura sale por la izquierda en vez de por la derecha. */
+  flip?: boolean;
   /**
-   * Ancho de render por breakpoint (atributo `sizes`). Con descriptores `w`
-   * el navegador elige entre 1x y 2x por el ancho real del slot, no por el
-   * viewport; con un solo archivo (Cleo) queda un srcset de un candidato.
+   * Escala y alto del encuadre por breakpoint: `[--k:0.62] [--h:260px]`. La
+   * captura va a escala legible y se corta en el borde, no se encoge entera.
    */
-  sizes?: string;
+  className: string;
 };
-
-// El 2x se asume exactamente el doble de `width`: es la convención que impone
-// `scripts/images.mjs --crops`.
-function srcSet(image: ProjectImage, src: string, src2x?: string, sizes?: string) {
-  if (!sizes) return undefined;
-  return src2x ? `${src} ${image.width}w, ${src2x} ${image.width * 2}w` : `${src} ${image.width}w`;
-}
 
 /**
  * <picture> nativo en vez de next/image: las capturas son locales, estáticas y
  * viven bajo el pliegue; lazy + width/height explícitos evitan CLS sin traer el
  * optimizador en runtime. Los derivados AVIF/WebP los emite `pnpm images`.
- * Si alguna imagen entra al pliegue inicial, reevaluar next/image.
  */
-export function ScreenshotFrame({ image, caption, sizes }: ScreenshotFrameProps) {
+export function ScreenshotFrame({
+  image,
+  slug,
+  caption,
+  x = 0,
+  y = 0,
+  flip = false,
+  className,
+}: ScreenshotFrameProps) {
   return (
-    <figure className="grid-safe">
-      <picture>
-        {image.avif ? (
-          <source srcSet={srcSet(image, image.avif, image.avif2x, sizes) ?? image.avif} sizes={sizes} type="image/avif" />
-        ) : null}
-        <img
-          src={image.src}
-          srcSet={srcSet(image, image.src, image.src2x, sizes)}
-          sizes={sizes}
-          alt={image.alt}
-          width={image.width}
-          height={image.height}
-          loading="lazy"
-          decoding="async"
-          className="block h-auto w-full rounded-sm border border-rule bg-surface"
-        />
-      </picture>
+    <figure className={`min-w-0 ${className}`}>
+      <div
+        className={`overflow-hidden rounded-[20px] pt-(--pad) [--pad:28px] md:rounded-3xl xl:[--pad:56px] ${flip ? "xl:pr-(--pad) max-xl:pl-(--pad)" : "pl-(--pad)"}`}
+        style={{ background: `var(--panel-${slug})` }}
+      >
+        <picture
+          className={`block h-(--h) overflow-hidden ${flip ? "rounded-tl-xl xl:rounded-tl-none xl:rounded-tr-xl" : "rounded-tl-xl"}`}
+        >
+          {image.avif ? <source srcSet={image.avif} type="image/avif" /> : null}
+          <img
+            src={image.src}
+            alt={image.alt}
+            width={image.width}
+            height={image.height}
+            loading="lazy"
+            decoding="async"
+            className="h-auto max-w-none"
+            style={
+              {
+                width: `calc(var(--k) * ${image.width}px)`,
+                marginLeft: `calc(var(--k) * ${-x}px)`,
+                marginTop: `calc(var(--k) * ${-y}px)`,
+              } as CSSProperties
+            }
+          />
+        </picture>
+      </div>
       {caption ? (
-        <figcaption className="mt-step-12 text-caption text-muted">{caption}</figcaption>
+        <figcaption className="mt-4 text-caption text-muted">{caption}</figcaption>
       ) : null}
     </figure>
   );

@@ -12,11 +12,10 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  *   - la cabecera lleva la meta mono, el `h3` "Empresa — Rol" y la línea de
  *     impacto, todos como `span` (el modelo de contenido de `summary` es
  *     phrasing, así que no admite `p`);
- *   - la línea del timeline es el borde izquierdo del `ol` y el punto es el
- *     `::before` de la meta de cada ítem;
+ *   - la meta (`data-meta`) lleva dos spans: el periodo en mono y, debajo,
+ *     tipo de vínculo y ubicación; en escritorio es la columna izquierda;
  *   - el cuerpo abierto es un `dl` con cuatro pares `dt`/`dd`;
- *   - el stack es `div#stack`, columna derecha de la misma retícula;
- *   - cada meta de sección es el primer `p.font-mono` de la sección.
+ *   - el stack es `div#stack`, debajo de la trayectoria, en tres tarjetas.
  */
 
 const EXPERIENCE = "#experiencia";
@@ -28,11 +27,8 @@ const EXPANDABLE = 5;
 const BODY_LABELS = ["CONTEXTO", "ALCANCE", "RESULTADO", "TECNOLOGÍAS"];
 const BODY_LABELS_EN = ["CONTEXT", "SCOPE", "OUTCOME", "TECH"];
 const STACK_GROUPS = ["Dominio principal", "Sólido", "En crecimiento"];
-const SECTION_METAS = ["01 · Trabajo", "02 · Método", "03 · Trayectoria", "04 · Contacto"];
 const EN_HEADINGS = ["Work", "How I work", "Experience", "Contact"];
 const WIDTHS = [360, 390, 768, 1280, 1680];
-/** 8/4 de una retícula de 12: el track izquierdo se lleva dos tercios. */
-const STACK_RATIO = 8 / 12;
 
 /**
  * La trayectoria son dos listas: la de los puestos con cuerpo y la del grupo
@@ -53,7 +49,7 @@ const header = (page: Page, i: number) =>
     .nth(i)
     .locator(":scope > details > summary, :scope > div")
     .first();
-const meta = (page: Page, i: number) => header(page, i).locator(".font-mono").first();
+const meta = (page: Page, i: number) => header(page, i).locator("[data-meta]");
 
 async function box(el: Locator) {
   const b = await el.boundingBox();
@@ -65,17 +61,6 @@ async function overflow(page: Page) {
   return page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-}
-
-async function gridTracks(el: Locator) {
-  return el.evaluate((node) => {
-    let grid: HTMLElement | null = node.parentElement;
-    while (grid && getComputedStyle(grid).display !== "grid") grid = grid.parentElement;
-    if (!grid) return null;
-    return getComputedStyle(grid)
-      .gridTemplateColumns.split(" ")
-      .map((v) => parseFloat(v));
-  });
 }
 
 async function token(page: Page, name: string) {
@@ -110,13 +95,13 @@ test.describe("estructura de la trayectoria", () => {
   test("cada meta declara periodo y tipo de vínculo", async ({ page }) => {
     await page.goto("/");
     for (const [i, company] of JOBS.entries()) {
-      const text = (await meta(page, i).textContent())?.trim() ?? "";
-      expect(text, `${company}: meta no vacía`).not.toBe("");
-      // La meta es PERIODO · TIPO · UBICACIÓN: al menos tres segmentos, y el
-      // del medio es el tipo de vínculo, que no puede venir vacío.
-      const parts = text.split("·").map((p) => p.trim());
-      expect(parts.length, `${company}: segmentos de la meta (${text})`).toBeGreaterThanOrEqual(3);
-      expect(parts[1], `${company}: tipo de vínculo`).not.toBe("");
+      const lines = meta(page, i).locator("> span");
+      await expect(lines, `${company}: periodo y vínculo`).toHaveCount(2);
+      expect(await lines.nth(0).textContent(), `${company}: periodo`).toMatch(/\d{4}/);
+      // TIPO · UBICACIÓN: al menos dos segmentos y ninguno vacío.
+      const parts = ((await lines.nth(1).textContent()) ?? "").split("·").map((p) => p.trim());
+      expect(parts.length, `${company}: tipo y ubicación`).toBeGreaterThanOrEqual(2);
+      for (const p of parts) expect(p, `${company}: segmento`).not.toBe("");
     }
   });
 
@@ -291,76 +276,50 @@ test.describe("accordion", () => {
   });
 });
 
-test.describe("timeline", () => {
-  for (const width of [768, 1280]) {
-    test(`en ${width} la lista lleva línea y cada puesto su punto`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto("/");
-      const line = await timeline(page).evaluate((el) => {
-        const s = getComputedStyle(el);
-        return { w: s.borderLeftWidth, c: s.borderLeftColor };
-      });
-      expect(line.w, "ancho de la línea").toBe("1px");
-      expect(line.c, "color de la línea").toBe(toRgb(await token(page, "--color-text")));
+test.describe("filas", () => {
+  test("en 1280 la meta va en su columna y el titular a su derecha", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    const xs = new Set<number>();
+    for (const [i, company] of JOBS.entries()) {
+      const m = await box(meta(page, i));
+      const h = await box(header(page, i).locator("h3"));
+      expect(Math.round(m.width), `${company}: ancho de la meta`).toBe(240);
+      expect(h.x, `${company}: titular a la derecha`).toBeGreaterThanOrEqual(m.x + m.width);
+      xs.add(Math.round(h.x));
+    }
+    expect(xs.size, "todos los titulares alinean").toBe(1);
+  });
 
-      for (const [i, company] of JOBS.entries()) {
-        const dot = await meta(page, i).evaluate((el) => {
-          const s = getComputedStyle(el, "::before");
-          return { content: s.content, w: s.width, h: s.height };
-        });
-        expect(dot.content, `${company}: el punto existe`).not.toBe("none");
-        expect(dot.w, `${company}: ancho del punto`).toBe("7px");
-        expect(dot.h, `${company}: alto del punto`).toBe("7px");
-      }
-    });
-  }
-
-  test("en 390 no hay línea ni puntos", async ({ page }) => {
+  test("en 390 la meta va encima del titular", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/");
-    expect(
-      await timeline(page).evaluate((el) => getComputedStyle(el).borderLeftWidth),
-      "la línea no se pinta",
-    ).toBe("0px");
     for (const [i, company] of JOBS.entries()) {
-      const content = await meta(page, i).evaluate(
-        (el) => getComputedStyle(el, "::before").content,
-      );
-      expect(content, `${company}: el punto no se pinta`).toBe("none");
+      const m = await box(meta(page, i));
+      const h = await box(header(page, i).locator("h3"));
+      expect(m.y + m.height, company).toBeLessThanOrEqual(h.y);
+      expect(Math.round(m.x), company).toBe(Math.round(h.x));
     }
   });
 });
 
 test.describe("stack", () => {
-  test("en 1280 es la columna derecha de una retícula 8/4", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/");
-    const stack = page.locator(STACK);
-    const tracks = await gridTracks(stack);
-    expect(tracks, "el stack vive en un grid").not.toBeNull();
-    expect(tracks!.length, "número de tracks").toBe(2);
-    const ratio = tracks![0]! / (tracks![0]! + tracks![1]!);
-    expect(Math.abs(ratio - STACK_RATIO), `ratio del track izquierdo: ${ratio}`).toBeLessThanOrEqual(
-      0.01,
-    );
-
-    const listBox = await box(timeline(page));
-    const stackBox = await box(stack);
-    expect(stackBox.x, "el stack va a la derecha de la trayectoria").toBeGreaterThanOrEqual(
-      listBox.x + listBox.width,
-    );
-  });
-
-  for (const width of [390, 768]) {
-    test(`en ${width} el stack baja debajo de la trayectoria`, async ({ page }) => {
+  for (const [width, columns] of [
+    [1280, 3],
+    [768, 3],
+    [390, 1],
+  ] as const) {
+    test(`en ${width} va debajo de la trayectoria en ${columns} columnas`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      const tracks = await gridTracks(page.locator(STACK));
-      expect(tracks!.length, "una sola columna").toBe(1);
-      const listBox = await box(timeline(page));
-      const stackBox = await box(page.locator(STACK));
-      expect(stackBox.y, "el stack va debajo").toBeGreaterThan(listBox.y);
-      expect(Math.round(stackBox.x), "misma x que la trayectoria").toBe(Math.round(listBox.x));
+      const list = await box(timeline(page));
+      const stack = await box(page.locator(STACK));
+      expect(stack.y).toBeGreaterThanOrEqual(list.y + list.height);
+      expect(Math.round(stack.x)).toBe(Math.round(list.x));
+      const xs = await page
+        .locator(`${STACK} dl > div`)
+        .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)));
+      expect(new Set(xs).size).toBe(columns);
     });
   }
 
@@ -396,17 +355,10 @@ test.describe("stack", () => {
 });
 
 test.describe("contacto", () => {
-  test("va numerado 04 y no queda ningún 05 en la home", async ({ page }) => {
+  test("lleva su titular y ninguna sección va numerada", async ({ page }) => {
     await page.goto("/");
-    const meta = page.locator(`${CONTACT} p.font-mono`).first();
-    expect(await meta.textContent()).toBe("04 · Contacto");
     await expect(page.locator(`${CONTACT} h2`)).toHaveText("Contacto");
-    const metas = await page
-      .locator("main section[id] > div > p.font-mono")
-      .evaluateAll((els) =>
-        els.map((el) => el.textContent ?? "").filter((t) => /^\d\d ·/.test(t)),
-      );
-    expect(metas, "las metas numeradas de la home").toEqual(SECTION_METAS);
+    await expect(page.locator("main").getByText(/^0\d\s*·/)).toHaveCount(0);
   });
 });
 
