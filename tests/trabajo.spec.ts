@@ -7,7 +7,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  *
  * Contrato de marcado que asume:
  *   - cada proyecto es un `article[data-level]` dentro de #trabajo, y el
- *     propio article es la raíz de la card (borde, regla y hover viven ahí);
+ *     nivel no cambia el orden de lectura, solo la composición;
  *   - cada métrica lleva `data-metric` en su raíz, con el numeral en el
  *     primer hijo y el contexto en el segundo;
  *   - SchemaFigure emite dos SVG (role=img), horizontal y vertical, y solo
@@ -19,11 +19,12 @@ const CARDS = `${SECTION} article[data-level]`;
 const MIN_TARGET = 44;
 
 const ORDER = [
-  { name: "Notable Learning", level: "destacado", metrics: 3 },
-  { name: "Cleo Spa", level: "destacado-secundario", metrics: 2 },
-  { name: "Ronatello", level: "menor", metrics: 1 },
-  { name: "Studio Equilibrio", level: "menor", metrics: 1 },
-  { name: "projsync", level: "menor", metrics: 1 },
+  { name: "Notable Learning", level: "destacado", metrics: 3, numeral: "28px" },
+  { name: "Cleo Spa", level: "destacado-secundario", metrics: 2, numeral: "24px" },
+  { name: "Ronatello", level: "menor", metrics: 1, numeral: "24px" },
+  { name: "Studio Equilibrio", level: "menor", metrics: 1, numeral: "24px" },
+  // Sin captura: el dato es la vitrina.
+  { name: "projsync", level: "menor", metrics: 1, numeral: "80px" },
 ];
 const BADGES: [string, number][] = [
   ["EN PRODUCCIÓN", 2],
@@ -101,8 +102,7 @@ test.describe("estructura", () => {
         const context = metrics.nth(i).locator(":scope > :nth-child(2)");
         expect((await value.textContent())?.trim(), `${o.name}: numeral ${i}`).not.toBe("");
         expect((await context.textContent())?.trim(), `${o.name}: contexto ${i}`).not.toBe("");
-        // Numeral de fila del DS: 17 px. El 20 es solo del hero.
-        expect(await value.evaluate((el) => getComputedStyle(el).fontSize), `${o.name}: numeral ${i}`).toBe("17px");
+        expect(await value.evaluate((el) => getComputedStyle(el).fontSize), `${o.name}: numeral ${i}`).toBe(o.numeral);
       }
     }
   });
@@ -157,16 +157,16 @@ test.describe("enlaces", () => {
 test.describe("layout en 1280", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("la sección usa el contenedor de 1200 con 1120 útiles", async ({ page }) => {
+  test("la sección usa el contenedor de 1280 con 1152 útiles", async ({ page }) => {
     await page.goto("/");
     const inner = await page.locator(SECTION).evaluate((el) => {
       const s = getComputedStyle(el);
       return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
     });
-    expect(inner).toBe(1120);
+    expect(inner).toBe(1152);
   });
 
-  test("Notable: columna de texto al 55–60 % del área de tracks y diagrama a la derecha", async ({ page }) => {
+  test("Notable: texto y diagrama en 5/6, métricas en una fila", async ({ page }) => {
     await page.goto("/");
     const notable = card(page, "Notable Learning");
     const h3 = notable.locator("h3");
@@ -174,8 +174,7 @@ test.describe("layout en 1280", () => {
     expect(tracks, "el título vive dentro de un grid").not.toBeNull();
     expect(tracks!.length).toBe(2);
     const ratio = tracks![0]! / (tracks![0]! + tracks![1]!);
-    expect(ratio).toBeGreaterThanOrEqual(0.55);
-    expect(ratio).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(ratio - 5 / 11)).toBeLessThanOrEqual(0.01);
 
     const figure = notable.locator("svg[role=img]:visible");
     await expect(figure).toBeVisible();
@@ -183,8 +182,7 @@ test.describe("layout en 1280", () => {
     const figBox = await box(figure);
     expect(figBox.x, "el diagrama va a la derecha del texto").toBeGreaterThanOrEqual(h3Box.x + h3Box.width);
 
-    // Título h3-featured: 22 px en escritorio.
-    expect(await h3.evaluate((el) => getComputedStyle(el).fontSize)).toBe("22px");
+    expect(await h3.evaluate((el) => getComputedStyle(el).fontSize)).toBe("56px");
 
     // Tres métricas en una fila.
     const ys = await notable.locator("[data-metric]").evaluateAll((els) =>
@@ -193,44 +191,38 @@ test.describe("layout en 1280", () => {
     expect(new Set(ys).size, `y de las métricas: ${ys.join(", ")}`).toBe(1);
   });
 
-  test("Cleo Spa: dos columnas iguales con la captura a la derecha", async ({ page }) => {
+  test("los otros cuatro alternan texto y vitrina en 5/7", async ({ page }) => {
     await page.goto("/");
-    const cleo = card(page, "Cleo Spa");
-    const h3 = cleo.locator("h3");
-    const tracks = await gridTracks(h3);
-    expect(tracks).not.toBeNull();
-    expect(tracks!.length).toBe(2);
-    expect(Math.abs(tracks![0]! - tracks![1]!)).toBeLessThanOrEqual(1);
-    const h3Box = await box(h3);
-    const imgBox = await box(cleo.locator("img"));
-    expect(imgBox.x).toBeGreaterThanOrEqual(h3Box.x + h3Box.width);
-  });
-
-  test("los tres menores van en una fila", async ({ page }) => {
-    await page.goto("/");
-    const ys = await page
-      .locator(`${CARDS}[data-level="menor"]`)
-      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().y)));
-    expect(ys.length).toBe(3);
-    expect(new Set(ys).size, `y de los menores: ${ys.join(", ")}`).toBe(1);
+    const names = ORDER.slice(1).map((o) => o.name);
+    for (const [i, name] of names.entries()) {
+      const h3 = card(page, name).locator("h3");
+      const tracks = (await gridTracks(h3))!;
+      expect(tracks.length, name).toBe(2);
+      const [text, panel] = i % 2 ? [tracks[1]!, tracks[0]!] : [tracks[0]!, tracks[1]!];
+      expect(Math.abs(text / (text + panel) - 5 / 12), name).toBeLessThanOrEqual(0.01);
+      // La vitrina: el hijo directo del article que pinta un gradiente.
+      const panelX = await card(page, name).evaluate((el) =>
+        [...el.querySelectorAll("div")]
+          .find((d) => getComputedStyle(d).backgroundImage.includes("gradient"))!
+          .getBoundingClientRect().x,
+      );
+      const textX = (await box(h3)).x;
+      if (i % 2) expect(panelX, `${name}: vitrina a la izquierda`).toBeLessThan(textX);
+      else expect(panelX, `${name}: vitrina a la derecha`).toBeGreaterThan(textX);
+    }
   });
 });
 
 test.describe("layout en 768", () => {
   test.use({ viewport: { width: 768, height: 900 } });
 
-  test("los menores van en dos columnas", async ({ page }) => {
+  test("cada proyecto ocupa su fila, con la vitrina encima del texto", async ({ page }) => {
     await page.goto("/");
-    const boxes = await page
-      .locator(`${CARDS}[data-level="menor"]`)
-      .evaluateAll((els) => els.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: Math.round(r.x), y: Math.round(r.y) };
-      }));
-    expect(boxes.length).toBe(3);
-    expect(boxes[0]!.y).toBe(boxes[1]!.y);
-    expect(boxes[1]!.x).toBeGreaterThan(boxes[0]!.x);
-    expect(boxes[2]!.y).toBeGreaterThan(boxes[0]!.y);
+    for (const name of ORDER.slice(1, 4).map((o) => o.name)) {
+      const img = await box(card(page, name).locator("figure"));
+      const h3 = await box(card(page, name).locator("h3"));
+      expect(img.y + img.height, name).toBeLessThanOrEqual(h3.y);
+    }
   });
 });
 
@@ -256,8 +248,8 @@ test.describe("layout en 390", () => {
     expect(b.x + b.width).toBeLessThanOrEqual(390);
     expect(await overflow(page)).toBe(0);
 
-    // Título h3-featured: 18 px en móvil; métricas apiladas.
-    expect(await notable.locator("h3").evaluate((el) => getComputedStyle(el).fontSize)).toBe("18px");
+    // Métricas apiladas.
+    expect(await notable.locator("h3").evaluate((el) => getComputedStyle(el).fontSize)).toBe("40px");
     const ys = await notable.locator("[data-metric]").evaluateAll((els) =>
       els.map((el) => Math.round(el.getBoundingClientRect().y)),
     );
@@ -276,60 +268,49 @@ test.describe("imágenes", () => {
     }
   });
 
-  test("los recortes de los menores se sirven a 16:10", async ({ page }) => {
-    await page.goto("/");
-    await scrollThrough(page);
-    const imgs = page.locator(`${CARDS}[data-level="menor"] img`);
-    await expect(imgs).toHaveCount(2);
-    for (let i = 0; i < 2; i++) {
-      const img = imgs.nth(i);
-      await img.scrollIntoViewIfNeeded();
-      await expect
-        .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
-        .toBe(true);
-      const ratio = await img.evaluate((el: HTMLImageElement) => el.naturalWidth / el.naturalHeight);
-      expect(Math.abs(ratio - 1.6), `ratio del recorte ${i}: ${ratio}`).toBeLessThanOrEqual(0.01);
-      const declared = await img.evaluate((el: HTMLImageElement) => Number(el.getAttribute("width")) / Number(el.getAttribute("height")));
-      expect(Math.abs(declared - 1.6), `ratio declarado ${i}`).toBeLessThanOrEqual(0.01);
-    }
-  });
+  // La vitrina recorta la captura: si el encuadre no la llena, se ve el panel
+  // asomar por el lado por el que la captura debería salir.
+  for (const width of [390, 768, 1023, 1280]) {
+    test(`en ${width} cada captura llena su encuadre y se sirve a 1280`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await scrollThrough(page);
+      const imgs = page.locator(`${CARDS} img`);
+      await expect(imgs).toHaveCount(3);
+      for (let i = 0; i < 3; i++) {
+        const img = imgs.nth(i);
+        await img.scrollIntoViewIfNeeded();
+        await expect
+          .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth))
+          .toBe(1280);
+        const gap = await img.evaluate((el) => {
+          const a = el.getBoundingClientRect();
+          const f = el.closest("picture")!.getBoundingClientRect();
+          return { right: f.right - a.right, bottom: f.bottom - a.bottom, left: a.left - f.left };
+        });
+        for (const [side, v] of Object.entries(gap)) {
+          expect(v, `captura ${i}: hueco ${side}`).toBeLessThanOrEqual(0.5);
+        }
+      }
+    });
+  }
 });
 
-test.describe("hover de la card con captura", () => {
-  const withCapture = (page: Page) => page.locator(`${CARDS}[data-level="menor"]:has(img)`).first();
-  const textColor = (page: Page) =>
-    page.evaluate(() => getComputedStyle(document.body).color);
-
-  test.describe("no-preference", () => {
-    test.use({ contextOptions: { reducedMotion: "no-preference" }, viewport: { width: 1280, height: 900 } });
-
-    test("el borde pasa al color text y consume el token de motion", async ({ page }) => {
-      await page.goto("/");
-      const el = withCapture(page);
-      await el.scrollIntoViewIfNeeded();
-      const before = await el.evaluate((n) => getComputedStyle(n).borderTopColor);
-      const duration = await el.evaluate((n) => getComputedStyle(n).transitionDuration);
-      expect(duration.split(",").some((v) => v.trim() !== "0s"), `transition-duration: ${duration}`).toBe(true);
-      await el.hover();
-      const expected = await textColor(page);
-      await expect.poll(() => el.evaluate((n) => getComputedStyle(n).borderTopColor)).toBe(expected);
-      expect(before).not.toBe(expected);
-    });
-  });
-
-  test.describe("reduce", () => {
-    test.use({ contextOptions: { reducedMotion: "reduce" }, viewport: { width: 1280, height: 900 } });
-
-    test("sin transición bajo prefers-reduced-motion", async ({ page }) => {
-      await page.goto("/");
-      const el = withCapture(page);
-      await el.scrollIntoViewIfNeeded();
-      const duration = await el.evaluate((n) => getComputedStyle(n).transitionDuration);
-      expect(duration.split(",").every((v) => v.trim() === "0s"), `transition-duration: ${duration}`).toBe(true);
-      await el.hover();
-      await expect(el).toHaveCSS("border-top-color", await textColor(page));
-    });
-  });
+// El único elemento accionable de cada proyecto es su enlace: el article no
+// cambia al pasar el ratón ni promete un clic que no hace nada.
+test("los proyectos no fingen ser clicables", async ({ page }) => {
+  await page.goto("/");
+  for (const el of await cards(page).all()) {
+    const read = () =>
+      el.evaluate((n) => {
+        const s = getComputedStyle(n);
+        return [s.cursor, s.borderTopColor, s.backgroundColor, s.boxShadow].join("|");
+      });
+    const before = await read();
+    await el.locator("h3").hover();
+    expect(await read()).toBe(before);
+    expect(before).toMatch(/^auto/);
+  }
 });
 
 for (const width of WIDTHS) {

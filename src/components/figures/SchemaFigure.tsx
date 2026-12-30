@@ -21,29 +21,22 @@ type SchemaSvgProps = {
 
 type SchemaFigureProps = SchemaSvgProps & {
   caption: string;
-  /**
-   * Añade el SVG vertical y conmuta por CSS en 431 px (Tailwind compila
-   * `max-[431px]` como `width < 431px`, así que 430 ya va en vertical). Solo
-   * la home lo usa: la página del caso conserva el horizontal en todo ancho.
-   */
-  vertical?: boolean;
 };
 
 const NODE_H = 91;
 const NODE_GAP = 117;
 
-// Horizontal: cuatro nodos 2×2 dentro del contenedor y archivos fuera, debajo.
-const H_NODE_W = 190;
-const H_COL = [28, 262] as const;
-const H_ROW = [28, 145] as const;
-const H_FILES_Y = 308;
+// Horizontal: cuatro nodos 2×2 y archivos debajo.
+const H_NODE_W = 200;
+const H_COL = [0, 278] as const;
+const H_ROW = [0, 117] as const;
+const H_FILES_Y = 257;
 
-// Vertical: una columna de cuatro nodos en un viewBox de 360, el ancho que a
-// 360 px de viewport (320 útiles) deja los 12,5 del viewBox en 11,1 px.
-const V_NODE_W = 312;
-const V_X = 24;
-const V_ROWS = [28, 145, 262, 379] as const;
-const V_FILES_Y = 542;
+// Vertical: una columna de cuatro nodos en un viewBox de 300, el ancho que a
+// 360 px de viewport (272 útiles dentro del marco) deja los 12,5 en 11,3 px.
+const V_NODE_W = 298;
+const V_ROWS = [0, 117, 234, 351] as const;
+const V_FILES_Y = 491;
 
 const mono = { fontFamily: "var(--font-mono)", fontSize: 12.5 } as const;
 
@@ -61,8 +54,8 @@ function node(
   details: readonly string[],
   highlight = false,
 ) {
-  const ink = highlight ? "var(--color-primary)" : "currentColor";
-  const sub = highlight ? "var(--color-primary)" : "var(--color-text-secondary)";
+  const ink = highlight ? "var(--color-on-primary)" : "currentColor";
+  const sub = highlight ? "var(--color-on-primary)" : "var(--color-text-secondary)";
   return (
     <g key={key}>
       <rect
@@ -70,12 +63,12 @@ function node(
         y={y + 0.5}
         width={w}
         height={NODE_H}
-        fill={highlight ? "var(--color-accent-muted)" : "var(--color-surface)"}
-        stroke={ink}
+        fill={highlight ? "var(--color-primary)" : "var(--color-surface)"}
+        stroke={highlight ? "var(--color-primary)" : ink}
         strokeWidth="1.25"
       />
-      <text x={x + 24} y={y + 32} {...mono} fontWeight="500" letterSpacing="0.07em" fill={ink}>
-        {label.toUpperCase()}
+      <text x={x + 24} y={y + 32} {...mono} fontWeight="500" fill={ink}>
+        {label}
       </text>
       {details.map((d, i) => (
         <text key={d} x={x + 24} y={y + 54 + i * 19} {...mono} fill={sub}>
@@ -107,14 +100,12 @@ export function SchemaSvg({ id, title, desc, labels, className }: SchemaSvgProps
       role="img"
       aria-labelledby={`${id}-t`}
       aria-describedby={`${id}-d`}
-      viewBox="0 0 480 350"
+      viewBox="0 0 480 299"
       fill="none"
       className={className}
     >
       <title id={`${id}-t`}>{title}</title>
       <desc id={`${id}-d`}>{desc}</desc>
-
-      <rect x="0.5" y="0.5" width="479" height="277" fill="var(--color-bg)" stroke="var(--color-border)" />
 
       <g stroke="currentColor">
         <line x1={H_COL[0] + H_NODE_W + 1} y1={cy(0)} x2={H_COL[1]} y2={cy(0)} />
@@ -140,8 +131,8 @@ export function SchemaSvg({ id, title, desc, labels, className }: SchemaSvgProps
         stroke="currentColor"
         strokeWidth="1.25"
       />
-      <text x={H_COL[0] + 24} y={H_FILES_Y + 25} {...mono} fontWeight="500" letterSpacing="0.07em" fill="currentColor">
-        {labels.domains.files.toUpperCase()}
+      <text x={H_COL[0] + 24} y={H_FILES_Y + 25} {...mono} fontWeight="500" fill="currentColor">
+        {labels.domains.files}
       </text>
       <text
         x={H_COL[1] + H_NODE_W - 24}
@@ -162,7 +153,7 @@ export function SchemaSvg({ id, title, desc, labels, className }: SchemaSvgProps
  * oculto por CSS (display: none) no entra en el árbol de accesibilidad.
  */
 export function SchemaSvgVertical({ id, title, desc, labels, className }: SchemaSvgProps) {
-  const cx = V_X + V_NODE_W / 2 + 0.5;
+  const cx = V_NODE_W / 2 + 0.5;
   const last = V_ROWS[V_ROWS.length - 1]!;
   const nodesBottom = last + NODE_H + 1;
 
@@ -171,16 +162,12 @@ export function SchemaSvgVertical({ id, title, desc, labels, className }: Schema
       role="img"
       aria-labelledby={`${id}-v-t`}
       aria-describedby={`${id}-v-d`}
-      viewBox="0 0 360 604"
+      viewBox="0 0 300 554"
       fill="none"
       className={className}
     >
       <title id={`${id}-v-t`}>{title}</title>
       <desc id={`${id}-v-d`}>{desc}</desc>
-
-      {/* 27 y no 28: nodesBottom ya incluye el +1 del borde; el margen bajo el
-          último nodo queda en 28, el mismo que arriba. */}
-      <rect x="0.5" y="0.5" width="359" height={nodesBottom + 27} fill="var(--color-bg)" stroke="var(--color-border)" />
 
       <g stroke="currentColor">
         {V_ROWS.slice(0, -1).map((y) => (
@@ -188,16 +175,16 @@ export function SchemaSvgVertical({ id, title, desc, labels, className }: Schema
         ))}
       </g>
 
-      {node("courses", V_X, V_ROWS[0], V_NODE_W, labels.domains.courses, [labels.details.courses])}
-      {node("video", V_X, V_ROWS[1], V_NODE_W, labels.domains.video, [labels.details.video])}
-      {node("users", V_X, V_ROWS[2], V_NODE_W, labels.domains.users, [labels.rbac])}
-      {node("institutions", V_X, V_ROWS[3], V_NODE_W, labels.domains.institutions, labels.details.institutions, true)}
+      {node("courses", 0, V_ROWS[0], V_NODE_W, labels.domains.courses, [labels.details.courses])}
+      {node("video", 0, V_ROWS[1], V_NODE_W, labels.domains.video, [labels.details.video])}
+      {node("users", 0, V_ROWS[2], V_NODE_W, labels.domains.users, [labels.rbac])}
+      {node("institutions", 0, V_ROWS[3], V_NODE_W, labels.domains.institutions, labels.details.institutions, true)}
 
       {arrow(cx, nodesBottom, V_FILES_Y)}
 
       {/* Archivos en dos líneas: el detalle no cabe a la derecha del rótulo. */}
       <rect
-        x={V_X + 0.5}
+        x="0.5"
         y={V_FILES_Y + 0.5}
         width={V_NODE_W}
         height="61"
@@ -205,10 +192,10 @@ export function SchemaSvgVertical({ id, title, desc, labels, className }: Schema
         stroke="currentColor"
         strokeWidth="1.25"
       />
-      <text x={V_X + 24} y={V_FILES_Y + 25} {...mono} fontWeight="500" letterSpacing="0.07em" fill="currentColor">
-        {labels.domains.files.toUpperCase()}
+      <text x="24" y={V_FILES_Y + 25} {...mono} fontWeight="500" fill="currentColor">
+        {labels.domains.files}
       </text>
-      <text x={V_X + 24} y={V_FILES_Y + 48} {...mono} fill="var(--color-text-secondary)">
+      <text x="24" y={V_FILES_Y + 48} {...mono} fill="var(--color-text-secondary)">
         {labels.details.files}
       </text>
     </svg>
@@ -216,15 +203,16 @@ export function SchemaSvgVertical({ id, title, desc, labels, className }: Schema
 }
 
 /**
- * Figura completa: fila de rótulos, SVG y pie. Con `vertical`, ambos SVG van
- * al DOM y cada rama declara su display (trampa 1: `hidden` sin prefijo
+ * Figura completa: fila de rótulos, SVG y pie. Los dos SVG van al DOM y
+ * conmutan por CSS en 431 px (Tailwind compila `max-[431px]` como
+ * `width < 431px`): cada rama declara su display (trampa 1: `hidden` sin prefijo
  * perdería contra un `block` de variante).
  */
-export function SchemaFigure({ id, title, desc, labels, caption, className, vertical = false }: SchemaFigureProps) {
+export function SchemaFigure({ id, title, desc, labels, caption, className }: SchemaFigureProps) {
   const svg = { id, title, desc, labels };
   return (
     <figure className={`min-w-0 ${className ?? ""}`}>
-      <p className="flex justify-between gap-step-16 font-mono text-metadata uppercase text-muted">
+      <p className="flex justify-between gap-4 font-mono text-metadata text-muted">
         <span>
           {labels.kicker}&nbsp;·&nbsp;{labels.schema}
         </span>
@@ -232,10 +220,10 @@ export function SchemaFigure({ id, title, desc, labels, caption, className, vert
       </p>
       <SchemaSvg
         {...svg}
-        className={`mt-step-8 h-auto w-full ${vertical ? "block max-[431px]:hidden" : "block"}`}
+        className="mt-4 block h-auto w-full max-[431px]:hidden"
       />
-      {vertical && <SchemaSvgVertical {...svg} className="mt-step-8 hidden h-auto w-full max-[431px]:block" />}
-      <figcaption className="mt-step-16 text-caption text-muted">{caption}</figcaption>
+      <SchemaSvgVertical {...svg} className="mt-4 hidden h-auto w-full max-[431px]:block" />
+      <figcaption className="mt-4 text-body-small text-muted">{caption}</figcaption>
     </figure>
   );
 }

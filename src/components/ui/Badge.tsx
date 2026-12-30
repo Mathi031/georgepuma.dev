@@ -5,7 +5,7 @@ type BadgeVariant = "outline" | "accent" | "success" | "warning" | "error";
 // Las variantes semánticas ponen el color en texto y borde, nunca en un relleno
 // saturado: el color no puede ser el único portador del significado.
 const variants: Record<BadgeVariant, string> = {
-  outline: "border border-rule text-muted",
+  outline: "border border-rule text-ink",
   accent: "bg-accent-muted text-primary",
   success: "border border-success text-success",
   warning: "border border-warning text-warning",
@@ -23,7 +23,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-sm px-2 py-1 font-mono text-metadata uppercase ${variants[variant]} ${className}`}
+      className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-label font-semibold ${variants[variant]} ${className}`}
     >
       {children}
     </span>

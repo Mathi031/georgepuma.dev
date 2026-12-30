@@ -21,7 +21,7 @@ export function LocaleSwitcher({ locale, href, aria }: LocaleSwitcherProps) {
     l === locale ? (
       <span
         aria-current="true"
-        className="inline-flex min-h-11 min-w-11 items-center justify-center font-medium text-ink"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center text-ink"
       >
         {l.toUpperCase()}
       </span>
@@ -37,7 +37,7 @@ export function LocaleSwitcher({ locale, href, aria }: LocaleSwitcherProps) {
     );
 
   return (
-    <nav aria-label={aria} className="flex items-center font-mono text-label">
+    <nav aria-label={aria} className="flex items-center text-label font-medium">
       {item("es")}
       <span aria-hidden="true" className="text-muted">
         /

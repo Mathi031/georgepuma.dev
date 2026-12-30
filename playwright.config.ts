@@ -11,9 +11,24 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
   },
-  // Un solo project: el sistema es light-only. Un project dark validaría una
-  // paleta que ya no existe y daría confianza falsa.
-  projects: [{ name: "light", use: { colorScheme: "light" } }],
+  // El tema oscuro no depende de la preferencia del sistema sino de la elección
+  // guardada, así que su project la siembra en localStorage. Repite lo que
+  // depende del color; la disposición es la misma en los dos temas.
+  projects: [
+    { name: "light" },
+    {
+      name: "dark",
+      testMatch: ["a11y.spec.ts", "contrast.spec.ts", "focus.spec.ts", "tokens.spec.ts"],
+      use: {
+        storageState: {
+          cookies: [],
+          origins: [
+            { origin: `http://localhost:${port}`, localStorage: [{ name: "theme", value: "dark" }] },
+          ],
+        },
+      },
+    },
+  ],
   webServer: {
     command: "pnpm start",
     url: `http://localhost:${port}`,

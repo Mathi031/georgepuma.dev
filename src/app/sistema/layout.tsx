@@ -1,3 +1,4 @@
+import { ThemeScript } from "@/components/ThemeScript";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 import "../globals.css";
 
@@ -11,7 +12,10 @@ import "../globals.css";
  */
 export default function SistemaLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+      </head>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

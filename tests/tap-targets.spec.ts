@@ -125,12 +125,12 @@ for (const locale of ["es", "en"] as const) {
 
 // El texto de un enlace no se agranda para llegar a 44: la caja crece con
 // padding y el tamaño de fuente se queda en el del sistema.
-test("ningún enlace de los mini-casos supera el text-body-small salvo el CTA", async ({ page }) => {
+test("ningún enlace de los mini-casos supera los 17 px del CTA", async ({ page }) => {
   await page.goto("/proyectos/cleo-spa");
   const sizes = await page
     .locator("main a[href]")
     .evaluateAll((els) => els.map((a) => parseFloat(getComputedStyle(a).fontSize)));
-  for (const s of sizes) expect.soft(s).toBeLessThanOrEqual(15.5);
+  for (const s of sizes) expect.soft(s).toBeLessThanOrEqual(17);
 });
 
 export {};

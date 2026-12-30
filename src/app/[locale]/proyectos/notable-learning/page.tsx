@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { setRequestLocale } from "next-intl/server";
-import { Brand } from "@/components/Brand";
-import { Evidence } from "@/components/Evidence";
-import { LocaleSwitcher } from "@/components/LocaleSwitcher";
+import { CaseHeader, CaseHero } from "@/components/CaseHero";
+import { GradientFrame } from "@/components/GradientFrame";
+import { CaseRows } from "@/components/MiniCase";
+import { SiteFooter } from "@/components/SiteFooter";
 import { PipelineFigure } from "@/components/figures/PipelineFigure";
 import { SchemaFigure } from "@/components/figures/SchemaFigure";
 import { JsonLd } from "@/components/JsonLd";
@@ -35,22 +37,19 @@ export async function generateMetadata({
   return pageMetadata(meta(locale as Locale));
 }
 
-const h2 = "display-md text-display-md font-semibold";
-const body = "text-body leading-[1.75] max-w-[65ch]";
-const sectionGap = "mt-14 sm:mt-16";
+const body = "max-w-[66ch] space-y-4 text-body";
 
-// El kicker es decorativo: la estructura la llevan los h2.
-function CaseHeading({ id, heading }: { id: string; heading: string }) {
+/** Titular a la izquierda y contenido a la derecha, como las filas de argumento. */
+function CaseSection({ id, heading, children }: { id: string; heading: string; children: ReactNode }) {
   return (
-    <>
-      <p aria-hidden="true" className="mb-2 font-mono text-micro text-muted">
-        <span className="text-primary">/</span>
-        {id}
-      </p>
-      <h2 id={id} className={h2}>
-        {heading}
-      </h2>
-    </>
+    <section className="page pt-20 xl:pt-36" aria-labelledby={id}>
+      <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[5fr_7fr]">
+        <h2 id={id} className="text-balance font-display text-quote font-semibold">
+          {heading}
+        </h2>
+        <div className="min-w-0">{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -59,161 +58,101 @@ export default async function NotableLearningPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
+  const { locale: raw } = await params;
+  const locale = raw as Locale;
   setRequestLocale(locale);
-  const c = content[locale as Locale];
-  const s = site[locale as Locale];
+  const c = content[locale];
+  const s = site[locale];
 
   return (
     <>
-      <JsonLd data={techArticleJsonLd(meta(locale as Locale))} />
-      <header className="mx-auto flex max-w-[720px] flex-wrap items-baseline justify-between gap-x-5 gap-y-2 px-5 pt-6 sm:px-9">
-        <Brand aria={s.ui.brandAria} back />
-        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-          <p className="font-mono text-micro text-muted">
-            <span aria-hidden="true" className="text-primary">/</span>{c.pathSegments[0]}
-            <span aria-hidden="true" className="text-primary">/</span>{c.pathSegments[1]}
-          </p>
-          <LocaleSwitcher
-            locale={locale as Locale}
-            href="/proyectos/notable-learning"
-            aria={s.ui.langAria}
-          />
-        </div>
-      </header>
+      <JsonLd data={techArticleJsonLd(meta(locale))} />
+      <CaseHeader locale={locale} href={pathnameKey} pathSegments={c.pathSegments} />
 
       <main id="contenido">
-        <article className="mx-auto max-w-[720px] px-5 pb-16 pt-16 sm:px-9 sm:pt-24">
-          <header>
-            <p className="mb-4 font-mono text-micro text-muted">
-              {c.kicker}
-            </p>
-            <h1 className="display text-balance text-display font-bold">
-              Notable Learning<span aria-hidden="true" className="text-primary">.</span>
-            </h1>
-            <p className="mt-5 max-w-[60ch] text-title leading-[1.7]">
-              {c.lead}
-            </p>
-            <section
-              aria-label={c.tldr.heading}
-              className="rounded-sm mt-8 bg-accent-muted px-6 py-3 sm:px-8 sm:py-4"
-            >
-              <dl>
-                {c.tldr.rows.map((row) => (
-                  <div
-                    key={row.term}
-                    className="grid gap-1 border-b border-rule py-3.5 sm:grid-cols-[7rem_1fr] sm:gap-6"
-                  >
-                    <dt className="font-mono text-micro leading-[1.7] text-muted">{row.term}</dt>
-                    <dd className="text-small">{row.text}</dd>
-                  </div>
-                ))}
-                <div className="grid gap-2 py-3.5 sm:grid-cols-[7rem_1fr] sm:gap-6">
-                  <dt className="font-mono text-micro leading-[1.7] text-muted">
-                    {c.tldr.resultTerm}
-                  </dt>
-                  <dd className="flex flex-wrap gap-x-step-48 gap-y-step-24">
-                    {c.chips.map((chip) => (
-                      <Evidence key={chip.value} value={chip.value} source={chip.source} />
-                    ))}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-            <p className="mt-6 font-mono text-micro leading-[1.8] text-muted">
-              {s.anchorProject.stack.join(" · ")}
-            </p>
-            <div className="mt-10 h-px bg-rule sm:mt-12" />
-          </header>
+        <article>
+          <CaseHero
+            name={s.anchorProject.name}
+            kicker={c.kicker}
+            lead={c.lead}
+            tldr={c.tldr}
+            evidence={c.chips}
+            stack={s.anchorProject.stack}
+          />
 
-          <section className={sectionGap} aria-labelledby={c.context.id}>
-            <CaseHeading id={c.context.id} heading={c.context.heading} />
-            <div className={`mt-4 space-y-4 ${body}`}>
+          <CaseSection id={c.context.id} heading={c.context.heading}>
+            <div className={body}>
               {c.context.body.map((paragraph, i) => (
                 <p key={i}>{paragraph}</p>
               ))}
             </div>
-            <SchemaFigure id="schema-case" className="mt-8" {...s.schemaFigure} />
-          </section>
+            <SchemaFigure id="schema-case" className="mt-10" {...s.schemaFigure} />
+          </CaseSection>
 
-          <section className={sectionGap} aria-labelledby={c.decision.id}>
-            <CaseHeading id={c.decision.id} heading={c.decision.heading} />
-            <p className={`mt-4 ${body}`}>{c.decision.intro}</p>
-            <ol className="mt-6">
-              {c.decision.principles.map((p, i) => (
-                <li key={p.title} className={`flex gap-4 border-t border-rule py-5 ${i === c.decision.principles.length - 1 ? "border-b" : ""}`}>
-                  <span aria-hidden="true" className="pt-0.5 font-mono text-micro text-primary">
-                    0{i + 1}
-                  </span>
-                  <div>
-                    <h3 className="text-title font-semibold">{p.title}</h3>
-                    <p className="mt-1.5 max-w-[58ch] text-small">{p.text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <p className={`mt-6 ${body}`}>{c.decision.outro}</p>
-          </section>
-
-          <section className={sectionGap} aria-labelledby={c.war.id}>
-            <CaseHeading id={c.war.id} heading={c.war.heading} />
-            <p className={`mt-4 ${body}`}>{c.war.intro}</p>
-            <ul className="mt-6">
-              {c.war.layers.map((l, i) => (
-                <li key={l.label} className={`border-t border-rule py-5 ${i === c.war.layers.length - 1 ? "border-b" : ""}`}>
-                  <p className="font-mono text-micro text-primary">{l.label}</p>
-                  <h3 className="mt-1.5 text-title font-semibold">{l.title}</h3>
-                  <p className="mt-1.5 max-w-[58ch] text-small">{l.text}</p>
-                </li>
-              ))}
-            </ul>
-            <PipelineFigure
-              id="pipeline-pdf"
-              className="mt-8"
-              {...c.war.figure}
-              steps={c.war.layers.map(({ label, title }) => ({ label, title }))}
-            />
-            <div className={`mt-8 space-y-4 ${body}`}>
-              {c.war.after.map((paragraph, i) => (
-                <p key={i}>{paragraph}</p>
-              ))}
+          <CaseSection id={c.decision.id} heading={c.decision.heading}>
+            <p className={body}>{c.decision.intro}</p>
+          </CaseSection>
+          <div className="page mt-10">
+            <CaseRows items={c.decision.principles} />
+            <div className="grid gap-x-16 border-t border-rule pt-6 lg:grid-cols-[5fr_7fr] xl:pt-10">
+              <p className={`lg:col-start-2 ${body}`}>{c.decision.outro}</p>
             </div>
+          </div>
+
+          <CaseSection id={c.war.id} heading={c.war.heading}>
+            <p className={body}>{c.war.intro}</p>
+          </CaseSection>
+          <div className="page mt-10">
+            <CaseRows items={c.war.layers} />
+            <div className="grid items-start gap-x-16 gap-y-8 border-t border-rule pt-8 lg:grid-cols-[5fr_7fr] xl:pt-10">
+              <PipelineFigure
+                id="pipeline-pdf"
+                {...c.war.figure}
+                steps={c.war.layers.map(({ label, title }) => ({ label, title }))}
+              />
+              <div className={body}>
+                {c.war.after.map((paragraph, i) => (
+                  <p key={i}>{paragraph}</p>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <CaseSection id={c.guards.id} heading={c.guards.heading}>
+            <p className={body}>{c.guards.body}</p>
+          </CaseSection>
+          <blockquote className="page mt-12 xl:mt-20">
+            <p className="max-w-[24ch] text-balance text-gradient font-display text-h2 font-semibold md:max-w-none">
+              {c.guards.quote}
+            </p>
+          </blockquote>
+
+          <CaseSection id={c.better.id} heading={c.better.heading}>
+            <p className={body}>{c.better.body}</p>
+          </CaseSection>
+
+          <section className="page py-16 xl:py-28" aria-labelledby={c.close.id}>
+            <GradientFrame>
+              <h2 id={c.close.id} className="font-display text-quote font-semibold">
+                {c.close.heading}
+              </h2>
+              <p className="mt-5 max-w-[60ch] text-lead">{c.close.body}</p>
+              {/* Link de next-intl: pone el prefijo del locale actual. */}
+              <Link
+                href={{ pathname: "/", hash: sectionIds.work }}
+                className={`${buttonLinkClass("tertiary")} mt-6`}
+              >
+                <span aria-hidden="true">←</span>
+                {c.close.backLabel}
+              </Link>
+            </GradientFrame>
           </section>
 
-          <section className={sectionGap} aria-labelledby={c.guards.id}>
-            <CaseHeading id={c.guards.id} heading={c.guards.heading} />
-            <p className={`mt-4 ${body}`}>{c.guards.body}</p>
-            <blockquote className="mt-10 max-w-[56ch]">
-              <span aria-hidden="true" className="mb-5 block h-0.5 w-9 bg-primary" />
-              <p className="display-md text-display-md font-medium leading-[1.45]">
-                {c.guards.quote}
-              </p>
-            </blockquote>
-          </section>
-
-          <section className={sectionGap} aria-labelledby={c.better.id}>
-            <CaseHeading id={c.better.id} heading={c.better.heading} />
-            <p className={`mt-4 ${body}`}>{c.better.body}</p>
-          </section>
-
-          <section className={sectionGap} aria-labelledby={c.close.id}>
-            <CaseHeading id={c.close.id} heading={c.close.heading} />
-            <p className={`mt-4 mb-7 ${body}`}>{c.close.body}</p>
-            {/* Link de next-intl: pone el prefijo del locale actual. */}
-            <Link
-              href={{ pathname: "/", hash: sectionIds.work }}
-              className={buttonLinkClass("tertiary")}
-            >
-              <span aria-hidden="true">←</span>
-              {c.close.backLabel}
-            </Link>
-          </section>
-
-          <footer className="mt-14 border-t border-rule pt-6 sm:mt-16">
-            <p className="mb-3 font-mono text-micro tracking-[0.04em] text-muted">{c.notesLabel}</p>
+          <footer className="page pb-10">
+            <p className="mb-3 border-t border-rule pt-6 text-body-small font-semibold">{c.notesLabel}</p>
             <ol className="space-y-2.5">
               {c.notes.map((nota, i) => (
-                <li key={nota} id={`nota-${i + 1}`} className="flex max-w-[62ch] gap-3 text-small leading-[1.6] text-muted">
+                <li key={nota} id={`nota-${i + 1}`} className="flex max-w-[72ch] gap-3 text-body-small text-muted">
                   {/* Caja de 44x44 sin mover el glifo: self-start para no
                       estirarse a la altura del li, y -mr-3 absorbe solo el gap
                       para que el texto de la nota empiece justo fuera de la
@@ -221,7 +160,7 @@ export default async function NotableLearningPage({
                   <a
                     href={`#ref-${i + 1}`}
                     aria-label={c.backToRefAria(i + 1)}
-                    className="-mr-3 inline-flex min-h-11 min-w-11 shrink-0 items-start self-start font-mono text-micro leading-[1.6] text-primary no-underline"
+                    className="-mr-3 inline-flex min-h-11 min-w-11 shrink-0 items-start self-start font-mono text-metadata leading-[1.8] text-primary no-underline"
                   >
                     {i + 1}
                   </a>
@@ -232,6 +171,8 @@ export default async function NotableLearningPage({
           </footer>
         </article>
       </main>
+
+      <SiteFooter locale={locale} />
     </>
   );
 }

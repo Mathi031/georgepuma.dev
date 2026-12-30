@@ -188,8 +188,8 @@ test("la home declara la antigüedad en años, en la meta y en el hero", async (
     // Límite de corte de Google: por encima de 155 la descripción se trunca.
     expect(d.length, `largo de la descripción de ${locale}`).toBeLessThan(155);
 
-    // El lead del hero es el primer párrafo tras el h1.
-    const lead = (await page.locator("main h1 + p").first().innerText()).trim();
+    // El lead del hero: el único párrafo con esa clase en la primera sección.
+    const lead = (await page.locator("main section").first().locator("p.text-lead").innerText()).trim();
     expect(lead, `lead de ${locale}`).toMatch(EXPECTED[locale]!);
     expect(lead, `lead de ${locale} no usa el año de inicio`).not.toMatch(START_YEAR);
   }

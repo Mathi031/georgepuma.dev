@@ -12,9 +12,9 @@ export function Brand({ aria, back = false }: BrandProps) {
     <Link
       href="/"
       aria-label={aria}
-      className="inline-flex min-h-11 items-center font-mono text-body-small font-medium motion-link hover:text-primary"
+      className="inline-flex min-h-11 items-center gap-1.5 font-display text-body font-semibold tracking-[-0.01em] motion-link hover:text-primary"
     >
-      {back ? <span aria-hidden="true">← </span> : null}
+      {back ? <span aria-hidden="true">←</span> : null}
       {identity.siteName}
     </Link>
   );
